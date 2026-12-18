@@ -141,6 +141,7 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <label for="gkey" style="margin-top:12px">Google API key (shared with the Checker, saved on this device)</label>
 <input id="gkey" type="password" autocomplete="off" placeholder="Paste your key" style="width:100%">
 <div style="margin-top:6px"><button type="button" id="showkey">Show key</button> <button type="button" id="copykey">Copy key</button> <span id="keymsg" class="hint"></span></div>
+<p class="hint" style="margin-top:8px">Version Dec 18 (address fix 2)</p>
 <p class="hint">Google Maps lookups: up to 40 a day across both apps, to stay free.</p>
 </details>
 
@@ -967,11 +968,12 @@ async function gLookup(q,st){
     const hits=await gp('searchText',{textQuery:q,pageSize:3});
     let ps=hits.filter(x=>x.businessStatus);
     // An exact address finds the address itself, not the business. Look for businesses right at that spot.
-    const loc=hits[0]?.location;
+    let loc=hits[0]?.location;
+    if(!ps.length&&!loc){try{const g=await(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q='+enc(q))).json();if(g[0])loc={latitude:+g[0].lat,longitude:+g[0].lon}}catch(e){}}
     if(!ps.length&&loc){
       const u=GS.get('gday')===day?+GS.get('gused')||0:0;GS.set('gused',u+1);
       const near=(await gp('searchNearby',{locationRestriction:{circle:{center:loc,radius:35}},maxResultCount:10,rankPreference:'DISTANCE'})).filter(x=>x.businessStatus);
-      const num=(hits[0].formattedAddress||q).match(/^\s*(\d+)/)?.[1];
+      const num=(hits[0]?.formattedAddress||q).match(/^\s*(\d+)/)?.[1];
       const same=num?near.filter(x=>(x.formattedAddress||'').trim().startsWith(num+' ')):[];
       ps=same.length?same:near;
     }
