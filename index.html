@@ -330,7 +330,25 @@ function energy(){
    <p class="hint">Their bills: about ${money(acost)} a year at these rates. EUI is thousand Btu per square foot per year.</p>`;
 }
 for(const id of['btype','esq','re','rg','lh','bk','bt'])$(id).addEventListener('input',energy);
-$('lh').addEventListener('change',energy);
+$('lh').addEventListener('change',()=>{LH.touched=true;energy()});
+// Weekly open hours from Google's opening periods. Fills "Business hours per week" unless Dan already picked a value for this search.
+const LH={touched:false};
+function weekHours(oh){
+  const ps=oh&&oh.periods;if(!ps||!ps.length)return 0;
+  if(ps.length===1&&!ps[0].close)return 168;
+  let m=0;for(const p of ps){if(!p.open||!p.close)continue;
+    const a=p.open.day*1440+(p.open.hour||0)*60+(p.open.minute||0);let b=p.close.day*1440+(p.close.hour||0)*60+(p.close.minute||0);
+    if(b<=a)b+=10080;m+=b-a}
+  return Math.min(168,Math.round(m/60));
+}
+function setHours(oh){
+  const w=weekHours(oh),lab=document.querySelector('label[for="lh"]');
+  if(LH.touched)return;
+  $('lh').querySelectorAll('.gh').forEach(o=>o.remove());
+  if(!w){lab.textContent='Business hours per week';return}
+  if(!WEEK_OPTS.some(o=>o[0]===w))$('lh').insertAdjacentHTML('afterbegin',`<option class="gh" value="${w}">${w} hrs (Google hours) · ${band(w)}</option>`);
+  $('lh').value=w;lab.textContent='Business hours per week (from Google)';energy();
+}
 function fpCalc(){
   const a=v('fa')||v('fl')*v('fw'),f=Math.max(1,Math.round(v('fs'))||1),t=Math.round(a*f);
   $('fpOut').textContent=a?`${Math.round(a).toLocaleString()} sq ft footprint × ${f} floor${f>1?'s':''} = ${t.toLocaleString()} sq ft`:'';
@@ -891,6 +909,7 @@ function showBase(q){
   for(const id of['fa','fl','fw'])$(id).value='';$('fs').value=1;fpCalc();
   $('gmMeasure').href='https://earth.google.com/web/search/'+enc(q)+'/';
   fpReset(q);
+  LH.touched=false;$('lh').querySelectorAll('.gh').forEach(o=>o.remove());document.querySelector('label[for="lh"]').textContent='Business hours per week';
   blankEq();renderEq();
   energy();flags(null);
   $('det').innerHTML='';$('noteSec').classList.add('hide');$('srcSec').classList.add('hide');
@@ -985,7 +1004,7 @@ async function gLookup(q,st){
   GS.set('gday',day);GS.set('gused',used+1);
   $('bizMeta').textContent='Searching Google Maps…';
   try{
-    const FM='places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.regularOpeningHours.weekdayDescriptions,places.rating,places.userRatingCount,places.googleMapsUri,places.businessStatus,places.primaryTypeDisplayName,places.location';
+    const FM='places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.regularOpeningHours.weekdayDescriptions,places.regularOpeningHours.periods,places.rating,places.userRatingCount,places.googleMapsUri,places.businessStatus,places.primaryTypeDisplayName,places.location';
     const gp=async(path,body)=>{const r=await fetch('https://places.googleapis.com/v1/places:'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':FM},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);return j.places||[]};
     const bump=()=>{const u=GS.get('gday')===day?+GS.get('gused')||0:0;GS.set('gused',u+1)};
     const live=a=>a.filter(x=>x.businessStatus);
@@ -1017,6 +1036,7 @@ async function gLookup(q,st){
       $('gInfo').querySelectorAll('[data-pick]').forEach(btn=>btn.onclick=()=>show(+btn.dataset.pick));
       const extra=[safe(p.googleMapsUri)&&{label:'Google Maps listing',url:p.googleMapsUri},safe(p.websiteUri)&&{label:'Website',url:p.websiteUri}].filter(Boolean);
       $('biz').innerHTML=extra.map(l=>linkHtml(l,'main')).join('')+base;
+      setHours(p.regularOpeningHours);
       if(p.formattedAddress)$('gmMeasure').href='https://earth.google.com/web/search/'+enc(p.formattedAddress)+'/';
     };
     show(0);return ps[0];
