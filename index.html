@@ -206,6 +206,8 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <a href="https://www.consumersenergy.com/business/rebates-and-discounts/custom-business-incentives" target="_blank" rel="noopener">Custom incentives</a>
 <a href="https://www.consumersenergy.com/business/savings-and-energy-solutions/large-business-solutions" target="_blank" rel="noopener">Large business programs</a>
 </div>
+<button type="button" id="appFill" style="margin-top:14px">Fill incentive application</button>
+<p class="hint" id="appMsg" role="status" aria-live="polite">Downloads the 2027 application PDF with this business filled in on page 6: company name, address, phone, email, square feet and business type. Finish and sign it in Adobe Acrobat.</p>
 <p class="hint">Incentives are capped at 75% of project cost. Products at least 50% made in Michigan earn a 20% Buy Michigan bonus. Most retrofits need a pre-notification application before work starts and must be installed within 90 days. Program questions: 888-674-2770 or BusinessEnergyEfficiency@cmsenergy.com. Amounts are from the 2027 application; check the current form before quoting.</p>
 </details>
 
@@ -277,6 +279,7 @@ const enc=encodeURIComponent;
 const KEY='bl-recent-v1';
 let busy=false,ctrl=null,cur={};
 const FIELDS={name:'f_name',city:'f_city',phone:'f_phone',addr:'f_addr',web:'f_web'};
+let GP=null; // Google place shown in "Business at this address"
 function getInfo(){const o={};for(const k in FIELDS)o[k]=$(FIELDS[k]).value.trim();return o}
 function setInfo(o){for(const k in FIELDS)$(FIELDS[k]).value=(o&&o[k])||''}
 const mi=s=>s&&!/\b(MI|Michigan)\b/i.test(s)?s+', MI':s;
@@ -974,7 +977,7 @@ function render(d,sources,q){
 function run(info){
   const q=qFrom(info);
   if(!info.name&&!info.addr){$('status').className='err';$('status').textContent='Enter a business name or a full address.';$('f_name').focus();return}
-  cur=info;
+  cur=info;GP=null;
   showBase(q);
   if(info.name)$('addr').textContent=labelOf(info);
   render({},[],q);
@@ -1054,7 +1057,7 @@ async function gLookup(q,st){
     if(!ps.length){$('bizMeta').textContent=hits.length?'Google found the address, but no business listed there.':'No Google Maps listing found.';return done(null)}
     const base=$('biz').innerHTML;
     const show=i=>{
-      const p=ps[i];
+      const p=ps[i];GP=p;
       $('bizName').textContent=p.displayName?.text||'Business at this address';
       $('bizMeta').textContent=[p.primaryTypeDisplayName?.text,p.businessStatus!=='OPERATIONAL'?p.businessStatus.replace(/_/g,' ').toLowerCase():null,ps.length>1?`${ps.length} businesses here, tap one below`:null].filter(Boolean).join(' · ');
       const rows=[['Address',p.formattedAddress],['Phone',p.nationalPhoneNumber||'Not listed'],['Website',p.websiteUri||'Not listed'],['Rating',p.rating?`${p.rating} ★ (${p.userRatingCount} reviews)`:'No reviews'],['Hours',p.regularOpeningHours?.weekdayDescriptions?.join('\n')||'Not listed']];
@@ -1070,6 +1073,65 @@ async function gLookup(q,st){
     show(0);return done(ps[0]);
   }catch(e){$('bizMeta').textContent='Google lookup failed: '+e.message}
 }
+
+// Fill the Consumers Energy 2027 incentive application (fillable PDF kept in forms/).
+// Field names come from that PDF; if Consumers Energy changes the form, check them again.
+// App building type -> "Primary Business Type" box export value on page 6. [value, Other text]
+const APP_BTYPE={office:'207',retail:'213',grocery:'242',restaurant:'222',fastfood:'227',convenience:'214',
+ warehouse:'221',refrigerated:'221',selfstorage:'221',school:'211',hospital:'218',medical:'207',hotel:'220',
+ worship:'186',bank:['230','Bank branch'],dealership:['230','Auto dealership'],repair:'210',gym:['230','Gym / fitness'],stripmall:'213'};
+function splitAddr(a){
+  a=(a||'').replace(/,?\s*(USA|United States)\s*$/i,'').trim();if(!a)return{};
+  const zip=(a.match(/\b(\d{5})(?:-\d{4})?\s*$/)||[])[1]||'';
+  const parts=a.split(',').map(x=>x.trim()).filter(Boolean);
+  const out={zip};
+  if(parts.length>1&&/^\d/.test(parts[0])){out.street=parts[0];const c=parts[1];if(!/^(MI|Michigan)\b/i.test(c))out.city=c.replace(/\s+(MI|Michigan)\b.*$/i,'')}
+  else if(/^\d/.test(parts[0]))out.street=parts[0].replace(/\s+\d{5}(-\d{4})?$/,'');
+  return out;
+}
+function appData(){
+  const i=getInfo(),g=GP||{},a=splitAddr(g.formattedAddress||i.addr);
+  const btype=$('btype').value,sq=Math.round(v('esq'));
+  let bt=APP_BTYPE[btype];
+  if(btype==='office'&&sq>=50000)bt='223';
+  if((btype==='retail'||btype==='stripmall')&&sq>=50000)bt='203';
+  return{name:(g.displayName&&g.displayName.text)||i.name,street:a.street||'',city:a.city||i.city.replace(/,?\s*(MI|Michigan)\s*$/i,''),zip:a.zip||'',
+    phone:g.nationalPhoneNumber||i.phone,email:/@/.test(i.web)?i.web:'',sqft:sq?sq.toLocaleString():'',bt};
+}
+let pdfLib=null;
+function loadPdfLib(){
+  return pdfLib||(pdfLib=new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/pdf-lib-1.17.1.min.js';
+    s.onload=()=>ok(window.PDFLib);s.onerror=()=>{pdfLib=null;no(new Error('could not load the PDF tool'))};document.head.appendChild(s)}));
+}
+async function fillApp(){
+  const btn=$('appFill'),msg=$('appMsg'),d=appData();
+  btn.disabled=true;msg.textContent='Filling the application…';
+  try{
+    const [L,bytes]=await Promise.all([loadPdfLib(),fetch('forms/incentive-application-2027.pdf').then(r=>{if(!r.ok)throw new Error('form not found');return r.arrayBuffer()})]);
+    const doc=await L.PDFDocument.load(bytes),form=doc.getForm(),miss=[];
+    const T=(n,val)=>{if(!val)return;try{form.getTextField(n).setText(String(val))}catch(e){miss.push(n)}};
+    const S=(n,val)=>{try{form.getDropdown(n).select(val)}catch(e){miss.push(n)}};
+    T('CustomerInformation.CompanyName',d.name);
+    T('CustomerInformation.MailingAddress',d.street);T('CustomerInformation.City',d.city);S('CustomerInformation.State','MI');T('CustomerInformation.Zip',d.zip);
+    T('CustomerInformation.Phone',d.phone);T('CustomerInformation.Email',d.email);T('CustomerInformation.FacilitySize',d.sqft);
+    T('ProjectInfo.InstallationAddress',d.street);T('ProjectInfo.City',d.city);S('ProjectInfo.State','MI');T('ProjectInfo.Zip',d.zip);
+    if(d.bt){const [val,other]=Array.isArray(d.bt)?d.bt:[d.bt];
+      try{const af=form.getField('CustomerInformation.PrimaryBusinessCheckBox').acroField;let hit=false;
+        for(const w of af.getWidgets()){const on=w.getOnValue(),m=!!on&&on.decodeText()===val;if(m)hit=true;w.setAppearanceState(m?on:L.PDFName.of('Off'))}
+        if(hit)af.dict.set(L.PDFName.of('V'),L.PDFName.of(val));else miss.push('business type');
+      }catch(e){miss.push('business type')}
+      if(other)T('CustomerInformation.BusinessTypeOther',other);}
+    const out=await doc.save();
+    const url=URL.createObjectURL(new Blob([out],{type:'application/pdf'}));
+    const a=document.createElement('a');a.href=url;
+    a.download='Incentive Application - '+((d.name||d.street||'business').replace(/[\\/:*?"<>|]+/g,'').slice(0,60))+'.pdf';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    const blank=[!d.name&&'company name',!d.street&&'address',!d.phone&&'phone',!d.email&&'email',!d.sqft&&'square feet'].filter(Boolean);
+    msg.textContent='Downloaded. Page 6 is filled in.'+(blank.length?' Not filled (not in the app yet): '+blank.join(', ')+'.':'')+(miss.length?' The form may have changed; could not fill: '+miss.join(', ')+'.':'')+' Add account numbers, contact, tax info and measures, then sign in Adobe Acrobat.';
+  }catch(e){msg.textContent='Could not fill the application: '+e.message}
+  btn.disabled=false;
+}
+$('appFill').addEventListener('click',fillApp);
 
 $('search').addEventListener('submit',e=>{e.preventDefault();run(getInfo())});
 drawRecent();
