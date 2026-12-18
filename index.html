@@ -624,20 +624,24 @@ const REFR=[
 const QM_LINK='https://www.clearesult.com/partner-hub/program-resources/consumers-energy-business/Incentive-Application';
 function qualified(){
   const out=[],sq=v('esq'),wk=v('lh')||60,hrs=wk*52,fl=Math.max(1,Math.round(v('fs'))||1);
-  const add=(code,name,action,qty,unit,rate,est,note)=>out.push({code,name,action,qty,unit,rate,est,note});
+  let X=null; // extra detail for the application PDF: {n: unit count, s: size per unit} or the lighting row
+  const add=(code,name,action,qty,unit,rate,est,note)=>out.push({code,name,action,qty,unit,rate,est,note,x:X});
   const lt=wk<40?'LT500':wk<=70?'LT501':wk<=140?'LT502':'LT503';
   let ledW=0,kwhAll=0;
   for(const r of rowsOf('light')){
     const L=LIGHTS.find(x=>x[0]===r.t);if(!L||L[0]==='led')continue;
-    const q=+r.q,kwh=q*(L[2]-L[3])*hrs/1000,pw=L[7]||L[2],ikwh=q*Math.max(0,pw-L[3])*hrs/1000;ledW+=q*L[3];kwhAll+=kwh;
+    // The incentive uses the program's deemed hours (2027 application worksheet), not the site's own hours.
+    const ihrs=L[5]?4319:wk<40?wk*52:lt==='LT501'?2669:lt==='LT502'?4160:8000;
+    const q=+r.q,kwh=q*(L[2]-L[3])*hrs/1000,pw=L[7]||L[2],ikwh=q*Math.max(0,pw-L[3])*ihrs/1000;ledW+=q*L[3];kwhAll+=kwh;X={light:L,n:q,pw,wk,ihrs};
     const code=L[5]?'LT504':lt,name=L[5]?'Exterior LED':`Interior LED (${lt==='LT500'?'under 40':lt==='LT501'?'40 to 70':lt==='LT502'?'71 to 140':'over 140'} hrs/week)`;
-    add(code,name,`${q} ${L[1]} → ${L[4]}`,q,'fixtures','$0.08 per kWh saved',ikwh*0.08,`${Math.round(ikwh).toLocaleString()} kWh/yr counted (${pw} W → ${L[3]} W at ${wk} hrs/week = ${hrs.toLocaleString()} hrs/yr).${L[7]?` Program default is ${pw} W for this fixture, below its real ${L[2]} W; photograph nameplates to claim the actual watts.`:''}${L[6]?'':' No program default wattage for this fixture: photograph the nameplate.'} Pre-notification required.`);
+    add(code,name,`${q} ${L[1]} → ${L[4]}`,q,'fixtures','$0.08 per kWh saved',ikwh*0.08,`${Math.round(ikwh).toLocaleString()} kWh/yr counted (${pw} W → ${L[3]} W at the program's ${ihrs.toLocaleString()} hrs/yr${L[5]?' for exterior':wk<40?'':' for this hours band'}).${L[7]?` Program default is ${pw} W for this fixture, below its real ${L[2]} W; photograph nameplates to claim the actual watts.`:''}${L[6]?'':' No program default wattage for this fixture: photograph the nameplate.'} Pre-notification required.`);
   }
+  X=null;
   if(ledW)add('LC102','Interior Lighting Occupancy Sensors per Watt','Add occupancy sensors to the new LED fixtures',Math.round(ledW),'watts controlled','$0.08 per watt',null,'Alternative to the per-room sensors in Lighting controls; only for spaces that are not always occupied.');
   const rate=(lo,hi)=>lo===hi?`$${lo.toFixed(2)}`:`$${lo.toFixed(2)}–$${hi.toFixed(2)}`;
   let units=0,gasUnits=0;
   for(const r of rowsOf('heat')){
-    const q=+r.q,s=+r.s||0,mbh=s*q,old=r.a==='old';units+=q;
+    const q=+r.q,s=+r.s||0,mbh=s*q,old=r.a==='old';units+=q;X={n:q,s};
     const est=(lo,hi)=>mbh?(lo+hi)/2*mbh:null,sz=s?`${q} × ${(s*1000).toLocaleString()} BTU`:`${q} unit${q>1?'s':''}`;
     if(['furnace80','furnace95','rtu','unitheater'].includes(r.t)){gasUnits+=q;
       add(s>=300?'TU106b':'TU106a','Forced-Air Furnace, Unit Heater or Rooftop Unit (RTU) Tune-Up',`Tune up ${sz} (${label('heat',r.t)})`,q,'units',s>=300?'$125 each':'$100 each',old&&r.t!=='furnace95'?null:q*(s>=300?125:100),(old&&r.t!=='furnace95'?'Alternative if the unit is not replaced. ':'')+(s?'':'Assumes 40 to 299 MBH; $125 each if 300 MBH or more.'))}
@@ -654,7 +658,7 @@ function qualified(){
     if(r.t==='elec'||(r.t==='heatpump'&&old))add('HV106b','Ductless Mini-Split Heat Pump (15.2 SEER2, 8.0 HSPF2)',`Replace ${sz} with heat pumps`,q,'tons','$100 per ton',null,'Enter cooling tons on a Cooling row to estimate.');
   }
   for(const r of rowsOf('cool')){
-    const q=+r.q,t=+r.s||0,tons=t*q,old=r.a==='old',sz=t?`${q} × ${t} tons`:`${q} unit${q>1?'s':''}`;
+    const q=+r.q,t=+r.s||0,tons=t*q,old=r.a==='old';X={n:q,s:t};const sz=t?`${q} × ${t} tons`:`${q} unit${q>1?'s':''}`;
     if((r.t==='rtu'||r.t==='split'||r.t==='hp')&&old){
       const c=!t?['HV101','$30–$40 per ton',null]:t<5.4?['HV101a','$30 per ton (15.2 SEER2)',30]:t<20?['HV101b','$40 per ton (12.0 EER, 16.8 IEER)',40]:t<=63?['HV101d','$30 per ton (12.5 EER, 15.5 IEER)',30]:['HV101e','$30 per ton (11.4 IEER)',30];
       add(c[0],'Unitary and Split Air Conditioners and Heat Pumps',`Replace ${sz}`,q,'tons',c[1],c[2]&&tons?c[2]*tons:null,t?'':'Enter tons to estimate.');}
@@ -662,6 +666,7 @@ function qualified(){
     if(r.t==='window')add('HV106a','Ductless Mini-Split AC (15.2 SEER2)',`Replace ${sz} with mini-splits`,q,'tons','$100 per ton',tons?100*tons:null,t?'':'Enter tons to estimate.');
     if(r.t==='ptac'&&old)add('HV104','Packaged Terminal Air Conditioner (PTAC)',`Replace ${sz}`,q,'units','$50–$70 per unit',q*60,'HV105 heat pump PTHP pays $100–$195 per unit.');
   }
+  X=null;
   const c=sel('ctl');
   if(c==='manual'||c==='prog'){const n=Math.max(1,units||1);
     add('BA202a','Programmable Thermostats, air conditioning and natural gas heat',`Install ${n} programmable or smart thermostat${n>1?'s':''}`,n,'thermostats','$48 each',48*n,'BA202b $40 if gas heat only.');
@@ -1098,6 +1103,74 @@ function appData(){
   return{name:(g.displayName&&g.displayName.text)||i.name,street:a.street||'',city:a.city||i.city.replace(/,?\s*(MI|Michigan)\s*$/i,''),zip:a.zip||'',
     phone:g.nationalPhoneNumber||i.phone,email:/@/.test(i.web)?i.web:'',sqft:sq?sq.toLocaleString():'',bt};
 }
+
+// App building type -> lighting worksheet "Building Area Type".
+const APP_LT_BLDG={office:'Office',retail:'Retail',grocery:'Retail',restaurant:'Dining, Family',fastfood:'Dining, Cafeteria/Fast Food',convenience:'Retail',
+ warehouse:'Warehouse',refrigerated:'Warehouse',selfstorage:'Warehouse',school:'School/University',hospital:'Hospital',medical:'Health-Care Clinic',
+ hotel:'Hotel/Motel',worship:'Religious Facility',bank:'Office',dealership:'Automotive Facility',repair:'Automotive Facility',gym:'Exercise Center',stripmall:'Retail'};
+// Writes each priced measure from "Rebates and recommendations" into its row of the application.
+// MAP (forms/...map.json, made from the PDF): rows[code]=[table,row,rate,page,cols] for fixed rows;
+// pick[code]=[table,codeColumn,rate,page,rowCount,cols] for tables where you pick the code in a dropdown.
+function fillMeasures(form,MAP,miss){
+  const r2=n=>Math.round(n*100)/100,num=n=>String(r2(n)),placed=[],skipped=[];
+  const T=(n,val)=>{try{form.getTextField(n).setText(String(val).replace(/→/g,'to').replace(/[–—]/g,'-').replace(/[^\x20-\x7e\xa0-\xff]/g,''));return true}catch(e){miss.push(n);return false}};
+  const D=(n,val)=>{try{form.getDropdown(n).select(val);return true}catch(e){miss.push(n);return false}};
+  const empty=n=>{try{return!/^[A-Z]{2}\d/.test(form.getDropdown(n).getSelected()[0]||'')}catch(e){return false}};
+  const pageSum={},tableSum={},secSum={};
+  const tally=(table,page,val)=>{tableSum[table]=(tableSum[table]||0)+val;pageSum[page]=(pageSum[page]||0)+val;const sc=MAP.sec[page];if(sc)secSum[sc[0]]=(secSum[sc[0]]||0)+val};
+  const used=new Set();
+  let lrow=0;
+  for(const m of qualified()){
+    if(m.est==null||!(m.est>0))continue;
+    const x=m.x||{},key=m.code;
+    if(x.light){ // lighting retrofit worksheet, page 11
+      const Lt=x.light,i=lrow++,P='LightingNewRetrofitFixtures.';
+      if(i>6){skipped.push(key+' ('+Lt[1]+')');continue}
+      const wk=x.wk,ext=!!Lt[5],band=ext?'Exterior':wk<40?'Interior <40 hours weekly':wk<=70?'Interior 40-70 hours weekly':wk<=140?'Interior 71-140 hours weekly':'Interior >140 hours weekly';
+      const hrs=ext?4319:wk<40?wk:x.ihrs,kwh=(wk<40&&!ext?52:1)*hrs*(x.n*x.pw-x.n*Lt[3])/1000,inc=r2(kwh*0.08);
+      D(P+'BuildingType.'+i,APP_LT_BLDG[$('btype').value]||'Office');D(P+'WeeklyHours.'+i,band);T(P+'Hours.'+i,hrs);
+      const lp=(Lt[1].match(/(\d)-lamp/)||[])[1],lq=(Lt[4].match(/\((\d) ×/)||[])[1];
+      T(P+'PreNOfFixt.'+i,x.n);if(lp)T(P+'PreNOfLamps.'+i,lp);T(P+'PreWattsPerFixt.'+i,x.pw);
+      T(P+'PostNOfFixt.'+i,x.n);if(lq)T('LightingNewRetrofitFixturesPostNOfLamps.'+i,lq);T(P+'PostWattsPerFixt.'+i,Lt[3]);
+      T(P+'TotalWattsReduced.'+i,Math.round(kwh));T(P+'TotalIncentive.'+i,inc.toFixed(2));
+      const cat=ext?'Exterior':/^TLED|LED lamps/.test(Lt[4])?'Tubes':/fixture|high-bay|wall pack|area light/i.test(Lt[4])?'Fixtures':'';
+      if(cat)D(P+'LightingCategory.0.'+i,cat);
+      T(P+'Description.0.'+i,Lt[1]);
+      tally('LightingRetrofit',11,inc);placed.push(key);continue;
+    }
+    const R=MAP.rows[key],K=MAP.pick[key];
+    if(R&&!used.has(key)){
+      const [tb,i,rate,page,cols]=R,F=c=>tb+'.'+c+'.'+i,units=rate?m.est/rate:m.qty;used.add(key);
+      const size=cols.find(c=>/^(UnitSize|NOfHPPerMotor|NOfWatts)/.test(c)),count=cols.find(c=>c==='Quantity'||c==='NOfMotors');
+      if(size&&count){const n=x.n||m.qty||1;T(F(count),n);T(F(size),num(units/n))}
+      else if(cols.includes('NOfTonsMachine')){T(F('NOfTonsMachine'),num(units));T(F('NOfUnits'),1)}
+      else if(cols.includes('NOfUnits'))T(F('NOfUnits'),num(units));
+      else if(cols.includes('Quantity'))T(F('Quantity'),num(units));
+      else{skipped.push(key);continue}
+      T(F('TotalIncentive'),m.est.toFixed(2));tally(tb,page,m.est);placed.push(key);continue;
+    }
+    if(K){
+      const [tb,col,rate,page,n,cols]=K;let i=0;while(i<n&&!empty(tb+'.'+col+'.'+i))i++;
+      if(i>=n){skipped.push(key);continue}
+      const F=c=>tb+'.'+c+'.'+i,cnt=x.n||m.qty||1;
+      if(!D(F(col),key)){skipped.push(key);continue}
+      if(cols.includes('IncentivePerTon')){T(F('Quantity'),cnt);T(F('UnitSize'),num(m.est/(rate||1)/cnt));T(F('IncentivePerTon'),(rate||0).toFixed(2))}
+      else{T(F('NOfUnits'),cnt);if(x.s&&cols.includes('SizeInput'))T(F('SizeInput'),x.s);if(cols.includes('Incentive'))T(F('Incentive'),(rate||0).toFixed(2))}
+      T(F('TotalIncentive'),m.est.toFixed(2));tally(tb,page,m.est);placed.push(key);continue;
+    }
+    skipped.push(key);
+  }
+  // Subtotals and totals. Acrobat recalculates these too once any field is edited.
+  for(const [page,v] of Object.entries(pageSum)){const sc=MAP.sec[page];if(!sc)continue;
+    const tabs=Object.keys(tableSum).filter(t=>MAP.subByTable[t]);
+    let rest=v;for(const t of tabs){const pg=Object.values(MAP.rows).find(r=>r[0]===t);if(pg&&String(pg[3])===page){T(MAP.subByTable[t],tableSum[t].toFixed(2));rest-=tableSum[t]}}
+    if(sc[1]&&rest>0)T(sc[1],rest.toFixed(2));}
+  if(tableSum.LightingRetrofit)T('LightingRetrofit.Total',tableSum.LightingRetrofit.toFixed(2));
+  if(tableSum.BuildingInsulationFlatRoof){const v=tableSum.BuildingInsulationFlatRoof;T('BuildingInsulationFlatRoof.TableTotalIncentive',v.toFixed(2));T('BuildingInsulationFlatRoof.TableAwardedIncentive',Math.min(v,100000).toFixed(2))}
+  let total=0;for(const [k,v] of Object.entries(secSum)){T(k+'.TotalIncentive',v.toFixed(2));total+=v}
+  if(total){T('IncentiveTotals.MeasureTotal',total.toFixed(2));T('IncentiveTotals.IncentiveTotal',total.toFixed(2))}
+  return{placed,skipped:[...new Set(skipped)],total};
+}
 let pdfLib=null;
 function loadPdfLib(){
   return pdfLib||(pdfLib=new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/pdf-lib-1.17.1.min.js';
@@ -1107,7 +1180,8 @@ async function fillApp(){
   const btn=$('appFill'),msg=$('appMsg'),d=appData();
   btn.disabled=true;msg.textContent='Filling the application…';
   try{
-    const [L,bytes]=await Promise.all([loadPdfLib(),fetch('forms/incentive-application-2027.pdf').then(r=>{if(!r.ok)throw new Error('form not found');return r.arrayBuffer()})]);
+    const [L,bytes,MAP]=await Promise.all([loadPdfLib(),fetch('forms/incentive-application-2027.pdf').then(r=>{if(!r.ok)throw new Error('form not found');return r.arrayBuffer()}),
+      fetch('forms/incentive-application-2027.map.json').then(r=>{if(!r.ok)throw new Error('form map not found');return r.json()})]);
     const doc=await L.PDFDocument.load(bytes),form=doc.getForm(),miss=[];
     const T=(n,val)=>{if(!val)return;try{form.getTextField(n).setText(String(val))}catch(e){miss.push(n)}};
     const S=(n,val)=>{try{form.getDropdown(n).select(val)}catch(e){miss.push(n)}};
@@ -1121,13 +1195,14 @@ async function fillApp(){
         if(hit)af.dict.set(L.PDFName.of('V'),L.PDFName.of(val));else miss.push('business type');
       }catch(e){miss.push('business type')}
       if(other)T('CustomerInformation.BusinessTypeOther',other);}
+    const ms=fillMeasures(form,MAP,miss);
     const out=await doc.save();
     const url=URL.createObjectURL(new Blob([out],{type:'application/pdf'}));
     const a=document.createElement('a');a.href=url;
     a.download='Incentive Application - '+((d.name||d.street||'business').replace(/[\\/:*?"<>|]+/g,'').slice(0,60))+'.pdf';
     document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
     const blank=[!d.name&&'company name',!d.street&&'address',!d.phone&&'phone',!d.email&&'email',!d.sqft&&'square feet'].filter(Boolean);
-    msg.textContent='Downloaded. Page 6 is filled in.'+(blank.length?' Not filled (not in the app yet): '+blank.join(', ')+'.':'')+(miss.length?' The form may have changed; could not fill: '+miss.join(', ')+'.':'')+' Add account numbers, contact, tax info and measures, then sign in Adobe Acrobat.';
+    msg.textContent='Downloaded. Page 6 is filled in'+(ms.placed.length?`, plus ${ms.placed.length} measure${ms.placed.length>1?'s':''} totaling ${money(ms.total)}`:'')+'.'+(ms.skipped.length?' Add by hand: '+ms.skipped.join(', ')+'.':'')+(blank.length?' Not filled (not in the app yet): '+blank.join(', ')+'.':'')+(miss.length?' The form may have changed; could not fill: '+miss.join(', ')+'.':'')+' Add account numbers, contact and tax info, check the measure rows, then sign in Adobe Acrobat.';
   }catch(e){msg.textContent='Could not fill the application: '+e.message}
   btn.disabled=false;
 }
