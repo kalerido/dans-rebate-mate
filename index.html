@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business Evaluator</title>
+<style>
+:root{color-scheme:dark;--bg:#141414;--panel:#1e1e1e;--field:#2a2a2a;--ink:#f2f2f2;--soft:#a3a3a3;--line:#333;--band:#3b82f6;--acc:#3b82f6;--accs:#1a2740}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.05;margin:0}
+a{color:inherit}
+header{padding:24px 16px 8px}
+.wrap{max-width:760px;margin:0 auto}
+header h1{font-size:clamp(28px,7vw,34px);font-weight:700}
+header p{margin:6px 0 0;color:var(--soft);max-width:34em}
+main{padding:0 16px 48px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+#search{margin-top:12px;display:grid;gap:14px}
+#search label,#settings label{font-size:14px;color:#cfcfcf}
+#go{width:100%}
+[hidden]{display:none!important}
+#gate{min-height:100vh;display:grid;place-items:center;padding:16px}#gateForm{width:min(360px,100%);display:grid;gap:12px}#gateForm h1{font-size:28px;margin-bottom:6px}
+#settings{margin-top:16px}#settings summary{min-height:28px;font-weight:600;cursor:pointer;list-style:none}#settings summary::after{content:" ▾";color:var(--soft)}
+.card{border-color:transparent}
+label{font-weight:600;display:block;margin-bottom:6px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+input{flex:1 1 220px;font:inherit;font-size:17px;padding:12px 14px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink)}
+input::placeholder{color:#777}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button{font:600 16px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:48px;padding:0 20px;border-radius:12px;border:0;background:var(--acc);color:#fff;cursor:pointer}
+button[disabled]{opacity:.6;cursor:progress}
+button.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.hint{font-size:14px;color:var(--soft);margin:10px 0 0}
+#status{margin:18px 0 0;font-size:15px;color:var(--soft)}
+#status.err{color:var(--acc);font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.stat b{display:block;font:800 clamp(24px,7vw,36px)/1.05 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-wrap:anywhere}
+.stat span{font-size:14px;color:var(--soft)}
+.stat.key{background:var(--accs);border-color:transparent}
+.stat.key b{color:#7fb0ff}
+.stat.key b{color:var(--acc)}
+@media(max-width:480px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat.key{grid-column:1/-1}}
+section{margin-top:16px}
+h2{font-size:22px;margin-bottom:10px}
+.addr{font-size:clamp(22px,6vw,28px);margin-top:22px}
+.meta{color:var(--soft);font-size:15px;margin:6px 0 0}
+.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.links a{display:flex;align-items:center;min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);text-decoration:none;font-weight:600;background:var(--bg);overflow-wrap:anywhere}
+.links a.main{background:var(--band);color:#fff;border-color:var(--band)}
+.links a small{display:block;font-weight:400;color:var(--soft);font-size:13px}
+dl{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:6px 12px;margin:0}
+dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
+.notes{white-space:pre-wrap;margin:0}
+ol.src{margin:0;padding-left:1.3em;font-size:15px}ol.src li{margin:4px 0;overflow-wrap:anywhere}
+.pill{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:99px;background:var(--accs);color:var(--acc)}
+#recent ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+#recent button{background:var(--panel);color:var(--ink);border:1.5px solid var(--line);font-weight:500;font-size:15px;min-height:44px;padding:0 14px;text-align:start}
+.hide{display:none}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.grid2 input,select{width:100%;flex:none}
+select{font:inherit;font-size:16px;min-height:48px;padding:0 10px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+@media(max-width:420px){.grid2{grid-template-columns:minmax(0,1fr)}}
+details#fp{margin-top:14px;border:1.5px solid var(--line);border-radius:12px;padding:4px 14px 14px}
+details#fp summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+details#fp .grid2{margin-top:0}
+h3.sub{font-size:18px;margin:22px 0 4px}
+.bars{margin-top:14px;display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:6.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:22px;border-radius:6px;background:#6b6b6b}
+.bar.them i{background:var(--acc)}
+#status.err{color:#f87171}
+select{background:var(--field)}
+.verdict{margin:12px 0 0;font-weight:600}
+#eqForm select{width:100%}
+.eqrow{display:grid;grid-template-columns:minmax(0,1fr) 84px 44px;gap:8px;margin-bottom:8px;align-items:center}
+.eqrow.aged{grid-template-columns:minmax(0,1fr) 130px 84px 44px}
+.eqrow.one{grid-template-columns:minmax(0,1fr)}
+.eqrow.aged.sized{grid-template-columns:minmax(0,1fr) 120px 70px 130px 44px}
+.eqrow input{min-width:0;width:100%;flex:none;text-align:center}
+.rm{min-height:44px;padding:0;background:transparent;border:1px solid var(--line);color:var(--soft);font-size:20px}
+.add{min-height:40px;font-size:15px;padding:0 14px}
+@media(max-width:640px){.eqrow.aged{grid-template-columns:minmax(0,1fr) 84px 44px}.eqrow.aged.sized{grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr) 44px}.eqrow.aged>select[data-f=t]{grid-column:1/-1}}
+fieldset{border:0;padding:0;margin:16px 0 0}
+legend{font-weight:600;padding:0;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{margin:0;font-weight:500;font-size:15px;display:flex;align-items:center;min-height:44px;padding:6px 14px;border-radius:99px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer}
+.chips input{position:absolute;opacity:0;width:1px;height:1px;flex:none}
+.chips label:has(input:checked){background:var(--band);border-color:var(--band);color:#fff}
+.chips label:has(input:focus-visible){outline:3px solid var(--acc);outline-offset:2px}
+.score{display:flex;gap:16px;align-items:center;margin-top:20px;padding:16px;border-radius:14px;background:var(--accs)}
+.score b{color:#7fb0ff!important;font:800 52px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--acc)}
+.score strong{display:block;font-size:19px}
+.ops{margin-top:12px;display:grid;gap:8px}
+.op{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.op span{color:var(--soft);font-size:14px;grid-column:1}
+.op b{grid-row:1/3;grid-column:2;align-self:center;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:19px}
+.flags{margin:10px 0 0;padding-left:1.2em}.flags li{margin:6px 0}
+footer{font-size:13px;color:var(--soft);margin-top:28px}
+@media(prefers-reduced-motion:no-preference){.pulse{animation:p 1.4s ease-in-out infinite}@keyframes p{50%{opacity:.45}}}
+</style>
+</head>
+<body>
+<div id="gate"><form id="gateForm" class="card" autocomplete="off">
+<h1>Business Evaluator</h1>
+<label for="pw">Password</label>
+<input id="pw" type="password" inputmode="numeric" autocomplete="current-password" required>
+<button type="submit">Open</button>
+<p class="hint" id="gateMsg" role="alert"></p>
+</form></div>
+<div id="app" hidden>
+<header><div class="wrap">
+<h1>Business Evaluator</h1>
+<p>Know the business and its building before you walk in.</p>
+</div></header>
+<main><div class="wrap">
+<form id="search" class="card" autocomplete="on" novalidate>
+<div><label for="f_name">Business name</label><input id="f_name" type="text" autocomplete="organization" placeholder="e.g. Rosa's Bakery"></div>
+<div class="grid2" style="margin-top:0">
+<div><label for="f_city">City and state</label><input id="f_city" type="text" autocomplete="address-level2" placeholder="e.g. Lansing, MI"></div>
+<div><label for="f_phone">Phone</label><input id="f_phone" type="tel" autocomplete="tel" placeholder="(555) 123-4567"></div>
+</div>
+<div><label for="f_addr">Full address</label><input id="f_addr" type="text" autocomplete="street-address" placeholder="e.g. 123 Main St, Lansing, MI 48933"></div>
+<div><label for="f_web">Email or website</label><input id="f_web" type="text" inputmode="url" autocomplete="url" placeholder="info@rosasbakery.com"></div>
+<button id="go" type="submit">Check this business</button>
+<p class="hint" id="hint" style="margin:0">Enter a business name or an address. Maps, record and review links appear right away. You enter square footage and year built.</p>
+</form>
+
+<details id="settings" class="card">
+<summary>Settings</summary>
+<p class="hint">Rates used for energy estimates. Saved on this device.</p>
+<div class="grid2">
+<div><label for="re">Electric $/kWh</label><input id="re" type="number" inputmode="decimal" min="0" step="0.001"></div>
+<div><label for="rg">Gas $/Mcf</label><input id="rg" type="number" inputmode="decimal" min="0" step="0.01"></div>
+<div><label for="lh">Lighting hours per year</label><input id="lh" type="number" inputmode="numeric" min="0" step="100"></div>
+</div>
+<p class="hint">Lighting hours: about 3,500 for a business open 10 to 12 hours a day, 6 days a week; 8,760 if lights never go off.</p>
+</details>
+
+<p id="status" role="status" aria-live="polite"></p>
+
+<div id="out" class="hide">
+<h2 class="addr" id="addr"></h2>
+<p class="meta" id="meta"></p>
+<div class="stats">
+<div class="stat key"><b id="sqft">…</b><span id="sqftL">Building sq ft</span></div>
+<div class="stat"><b id="yr">…</b><span>Year built</span></div>
+<div class="stat"><b id="age">…</b><span>Building age</span></div>
+</div>
+
+<section class="card" id="energy">
+<h2>Energy snapshot</h2>
+<p class="meta">Typical use for this kind of building, priced at Consumers Energy commercial rates.</p>
+<div class="grid2">
+<div><label for="btype">Building type</label><select id="btype"></select></div>
+<div><label for="esq">Square feet</label><input id="esq" type="number" inputmode="numeric" min="0" step="1"></div>
+<div><label for="eyr">Year built</label><input id="eyr" type="number" inputmode="numeric" min="1800" max="2100" step="1"></div>
+</div>
+<p class="hint">Rates: Settings at the top.</p>
+<details id="fp">
+<summary>Measure square feet from the map</summary>
+<p class="hint">Opens the address in Google Earth. In the Earth app, tap the ruler (Measure), choose Area, tap each corner of the roof and close the shape on the first point. Enter the area it shows below.</p>
+<div class="links" style="margin:10px 0"><a id="gmMeasure" href="https://earth.google.com/web/" target="_blank" rel="noopener">Open in Google Earth</a></div>
+<div class="grid2">
+<div><label for="fa">Traced area, sq ft</label><input id="fa" type="number" inputmode="decimal" min="0"></div>
+<div><label for="fs">Floors</label><input id="fs" type="number" inputmode="numeric" min="1" step="1" value="1"></div>
+<div><label for="fl">Or length, ft</label><input id="fl" type="number" inputmode="decimal" min="0"></div>
+<div><label for="fw">and width, ft</label><input id="fw" type="number" inputmode="decimal" min="0"></div>
+</div>
+<p class="verdict" id="fpOut"></p>
+<button type="button" id="fpUse" class="ghost" disabled>Use this square footage</button>
+</details>
+<div class="stats" id="expStats"></div>
+<h3 class="sub">Compare their bills</h3>
+<p class="meta">Enter their average monthly use from a bill (12-month average is best).</p>
+<div class="grid2">
+<div><label for="bk">kWh per month</label><input id="bk" type="number" inputmode="numeric" min="0"></div>
+<div><label for="bt">Mcf per month</label><input id="bt" type="number" inputmode="decimal" min="0" step="0.1"></div>
+</div>
+<div id="cmp"></div>
+<p class="hint">Medians: Energy Star Portfolio Manager U.S. national median site EUI (Aug 2024). Electric/gas split per type is a rough estimate. Default rates are all-in averages, not a specific tariff: about 15¢/kWh (EIA Michigan commercial average, raised for the 2026 Consumers increase) and $9.63/Mcf (EIA Michigan commercial gas, 2025). 1 Mcf is taken as 1,037 thousand Btu..</p>
+</section>
+
+<section class="card" id="equip">
+<h2>Equipment walk-through</h2>
+<p class="meta">Tap what you see on site. The score and savings update as you go.</p>
+<div id="eqForm"></div>
+<div id="eqOut"></div>
+</section>
+
+<section class="card" id="qmSec">
+<h2>Qualified measures</h2>
+<p class="meta">Consumers Energy 2027 Business Energy Efficiency incentives this site qualifies for, based on the walk-through.</p>
+<div id="qm"><p class="hint">Fill in the walk-through above and the measures this site qualifies for will appear here.</p></div>
+<button type="button" id="qmCopy" class="ghost" hidden style="margin-top:12px">Copy measure list</button>
+<div class="links" style="margin-top:12px">
+<a class="main" href="https://www.clearesult.com/partner-hub/program-resources/consumers-energy-business/Incentive-Application" target="_blank" rel="noopener">Incentive application</a>
+<a href="https://consumersenergy.com/startsaving" target="_blank" rel="noopener">Incentive catalog</a>
+</div>
+<p class="hint">Incentives are capped at 75% of project cost. Products at least 50% made in Michigan earn a 20% Buy Michigan bonus. Most retrofits need a pre-notification application before work starts and must be installed within 90 days. Program questions: 888-674-2770 or BusinessEnergyEfficiency@cmsenergy.com. Amounts are from the 2027 application; check the current form before quoting.</p>
+</section>
+
+<section class="card" id="ageSec">
+<h2>What to look for</h2>
+<p class="meta" id="ageEra"></p>
+<ul class="flags" id="flags"></ul>
+<div class="links" style="margin-top:12px">
+<a class="main" href="https://www.consumersenergy.com/business/savings-and-energy-solutions/energy-efficiency" target="_blank" rel="noopener">Consumers Energy business rebates</a>
+<a href="https://www.consumersenergy.com/business/rebates-and-discounts/custom-business-incentives" target="_blank" rel="noopener">Custom incentives</a>
+<a href="https://www.consumersenergy.com/business/savings-and-energy-solutions/large-business-solutions" target="_blank" rel="noopener">Large business programs</a>
+</div>
+</section>
+
+<section class="card">
+<h2>Maps</h2>
+<div class="links" id="maps"></div>
+</section>
+
+<section class="card" id="bizSec">
+<h2 id="bizName">Business at this address</h2>
+<p class="meta" id="bizMeta"></p>
+<div class="links" id="biz" style="margin-top:10px"></div>
+</section>
+
+<section class="card hide" id="detSec">
+<h2>Building details</h2>
+<dl id="det"></dl>
+</section>
+
+<section class="card hide" id="noteSec">
+<h2>Notes</h2>
+<p class="notes" id="notes"></p>
+</section>
+
+<section class="card hide" id="srcSec">
+<h2>Sources</h2>
+<ol class="src" id="src"></ol>
+</section>
+
+<section class="card">
+<h2>Check the records yourself</h2>
+<div class="links" id="check"></div>
+</section>
+</div>
+
+<section id="recent" class="hide">
+<h2>Recent lookups</h2>
+<ul id="recentList"></ul>
+</section>
+
+<footer>Square footage and year built are entered by hand. Check the assessor record or measure the roof in Google Earth. Energy and incentive figures are estimates for a first conversation.</footer>
+</div></main>
+
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+// Simple password screen. This keeps casual visitors out; the page itself is public on GitHub Pages.
+const PW_HASH='c4e4866953bba378413a4558ee984a68ad52e4ce2fa039d4966182fefa632901',PW_KEY='be-unlocked-v1';
+async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const unlock=()=>{$('gate').hidden=true;$('app').hidden=false};
+try{if(localStorage.getItem(PW_KEY)===PW_HASH)unlock()}catch(e){}
+$('gateForm').addEventListener('submit',async e=>{e.preventDefault();
+  if(await sha($('pw').value.trim())===PW_HASH){try{localStorage.setItem(PW_KEY,PW_HASH)}catch(e){}unlock()}
+  else{$('gateMsg').textContent='Wrong password.';$('pw').select()}});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safe=u=>typeof u==='string'&&/^https?:\/\//i.test(u)?u:null;
+const enc=encodeURIComponent;
+const KEY='bl-recent-v1';
+let busy=false,ctrl=null,cur={};
+const FIELDS={name:'f_name',city:'f_city',phone:'f_phone',addr:'f_addr',web:'f_web'};
+function getInfo(){const o={};for(const k in FIELDS)o[k]=$(FIELDS[k]).value.trim();return o}
+function setInfo(o){for(const k in FIELDS)$(FIELDS[k]).value=(o&&o[k])||''}
+const qFrom=i=>i.addr||[i.name,i.city].filter(Boolean).join(', ');
+const labelOf=i=>i.name?(i.name+(i.addr||i.city?' · '+(i.addr||i.city):'')):i.addr;
+
+// [key, label, median site EUI kBtu/ft2 (Energy Star, Aug 2024), rough electric share of site energy]
+const TYPES=[
+ ['office','Office',52.9,.6],['retail','Retail store',51.4,.55],['grocery','Grocery / supermarket',196,.65],
+ ['restaurant','Restaurant (sit-down)',325.6,.35],['fastfood','Fast food',402.7,.4],['convenience','Convenience store / gas station',350.9,.7],
+ ['warehouse','Warehouse',22.7,.45],['refrigerated','Refrigerated warehouse',84.1,.85],['selfstorage','Self storage',20.2,.6],
+ ['school','K-12 school',48.5,.45],['hospital','Hospital',234.3,.45],['medical','Medical office',97.7,.6],
+ ['hotel','Hotel',63,.5],['worship','Church / worship',30.5,.35],['bank','Bank branch',88.3,.65],
+ ['dealership','Auto dealership',71.9,.45],['repair','Auto / vehicle repair',47.9,.35],['gym','Gym / fitness',50.8,.5],
+ ['stripmall','Strip mall',103.5,.6]
+];
+const T=k=>TYPES.find(t=>t[0]===k)||TYPES[0];
+const RK='bl-rates-v1';
+let rates={e:0.15,g:9.63,h:3500};try{Object.assign(rates,JSON.parse(localStorage.getItem(RK)||'{}'))}catch(e){}
+if(rates.g&&rates.g<3)rates.g=+(rates.g*10.37).toFixed(2); // older saves were $/therm
+$('btype').innerHTML=TYPES.map(t=>`<option value="${t[0]}">${esc(t[1])}</option>`).join('');
+$('re').value=rates.e;$('rg').value=rates.g;$('lh').value=rates.h;
+const money=n=>'$'+Math.round(n).toLocaleString();
+const v=id=>{const n=parseFloat($(id).value);return isFinite(n)&&n>=0?n:0};
+function energy(){
+  const t=T($('btype').value),sq=v('esq'),re=v('re'),rg=v('rg');
+  try{localStorage.setItem(RK,JSON.stringify({e:re,g:rg,h:v('lh')||3500}))}catch(e){}
+  if(!sq){$('expStats').innerHTML='<p class="hint" style="grid-column:1/-1">Enter square feet to see expected use.</p>';$('cmp').innerHTML='';equipCalc(0,0,'');return}
+  const kbtu=t[2]*sq,h=sel('heat');
+  let kwh=kbtu*t[3]/3.412,th=kbtu*(1-t[3])/1037;
+  // electric heat: most of the gas load moves to electricity (heat pump at about COP 2.5)
+  if(h==='elec'||h==='heatpump'){kwh+=th*0.8*1037/3.412/(h==='heatpump'?2.5:1);th*=0.2}
+  const cost=kwh*re+th*rg;
+  $('expStats').innerHTML=[['key',money(cost),'Typical cost / yr'],['',Math.round(kwh/12).toLocaleString(),'kWh / month'],['',(th/12<100?(th/12).toFixed(1):Math.round(th/12).toLocaleString()),'Mcf / month']]
+    .map(s=>`<div class="stat ${s[0]}"><b>${s[1]}</b><span>${s[2]}</span></div>`).join('');
+  const bk=v('bk'),bt=v('bt');
+  if(!bk&&!bt){$('cmp').innerHTML='';equipCalc(kwh*re,th*rg,'typical use for this building');return}
+  equipCalc(bk*12*re,bt*12*rg,'their bills');
+  const akbtu=(bk*3.412+bt*1037)*12,aeui=akbtu/sq,acost=(bk*re+bt*rg)*12;
+  const pct=Math.round((aeui/t[2]-1)*100),mx=Math.max(aeui,t[2]);
+  const save=acost>cost?acost-cost:0;
+  $('cmp').innerHTML=`<div class="bars">
+   <div class="bar"><span>Typical</span><i style="width:${t[2]/mx*100}%"></i><span>${t[2].toFixed(0)} EUI</span></div>
+   <div class="bar them"><span>This building</span><i style="width:${aeui/mx*100}%"></i><span>${aeui.toFixed(0)} EUI</span></div></div>
+   <p class="verdict">${pct>0?`Uses about ${pct}% more energy per sq ft than a typical ${esc(t[1].toLowerCase())}. Getting to typical would save roughly ${money(save)} a year.`:`Uses about ${-pct}% less energy per sq ft than a typical ${esc(t[1].toLowerCase())}.`}</p>
+   <p class="hint">Their bills: about ${money(acost)} a year at these rates. EUI is thousand Btu per square foot per year.</p>`;
+}
+for(const id of['btype','esq','re','rg','lh','bk','bt'])$(id).addEventListener('input',energy);
+function fpCalc(){
+  const a=v('fa')||v('fl')*v('fw'),f=Math.max(1,Math.round(v('fs'))||1),t=Math.round(a*f);
+  $('fpOut').textContent=a?`${Math.round(a).toLocaleString()} sq ft footprint × ${f} floor${f>1?'s':''} = ${t.toLocaleString()} sq ft`:'';
+  $('fpUse').disabled=!t;return t;
+}
+for(const id of['fa','fs','fl','fw'])$(id).addEventListener('input',fpCalc);
+$('eyr').addEventListener('input',()=>{const y=Math.round(v('eyr')),ok=y>1700&&y<=new Date().getFullYear();
+  $('yr').textContent=ok?String(y):'Enter below';$('age').textContent=ok?(new Date().getFullYear()-y)+' yrs':'—';flags(ok?y:null)});
+let found={t:'Not found',l:'Building sq ft'};
+$('esq').addEventListener('input',()=>{
+  const n=v('esq');
+  $('sqft').textContent=n?Math.round(n).toLocaleString():found.t;
+  $('sqftL').textContent=n?'Building sq ft (entered)':found.l;
+});
+$('fpUse').addEventListener('click',()=>{const t=fpCalc();if(!t)return;$('esq').value=t;$('sqft').textContent=t.toLocaleString();$('sqftL').textContent='Building sq ft (measured)';energy()});
+
+// Equipment walk-through. Each group holds rows of {t:type, a:age, q:quantity}.
+// Heating, cooling and window savings are rule-of-thumb shares of that fuel's yearly use, weighted by unit count.
+// Lighting savings are computed per fixture: (current watts - LED watts) x quantity x hours per year.
+const AGES=[['new','Under 10 yrs'],['mid','10 to 20 yrs'],['old','Over 20 yrs'],['unk','Age unknown']];
+// [key, label, baseline watts (program default table where one exists), LED watts, LED replacement, exterior, has program default]
+const LIGHTS=[
+ ['t8_2','T8, 2-lamp 4 ft',58,30,'TLEDs (2 × 15 W)',0,1],['t8_3','T8, 3-lamp 4 ft',85,45,'TLEDs (3 × 15 W)',0,1],['t8_4','T8, 4-lamp 4 ft',112,60,'TLEDs (4 × 15 W)',0,1],
+ ['t8_1','T8, 1-lamp 4 ft',31,15,'TLED (1 × 15 W)',0,1],['t8_8ft','T8, 2-lamp 8 ft',110,72,'8 ft LED lamps (2 × 36 W)',0,0],
+ ['t12_2','T12, 2-lamp 4 ft',85,30,'TLEDs (2 × 15 W)',0,1],['t12_3','T12, 3-lamp 4 ft',130,45,'TLEDs (3 × 15 W)',0,1],['t12_4','T12, 4-lamp 4 ft',170,60,'TLEDs (4 × 15 W)',0,1],
+ ['t12_8ft','T12, 2-lamp 8 ft',158,72,'8 ft LED lamps (2 × 36 W)',0,0],
+ ['t5ho_4','T5HO high-bay, 4-lamp',243,110,'LED high-bay (110 W)',0,1],['t5ho_6','T5HO high-bay, 6-lamp',351,150,'LED high-bay (150 W)',0,0],
+ ['mh400','Metal halide 400 W high-bay',458,150,'LED high-bay (150 W)',0,0],['mh250','Metal halide 250 W',288,100,'LED fixture (100 W)',0,0],
+ ['mh175x','Metal halide 175 W wall pack or pole (exterior)',210,60,'LED wall pack (60 W)',1,0],['mh400x','Metal halide 400 W pole light (exterior)',458,150,'LED area light (150 W)',1,0],
+ ['inc','Incandescent or halogen bulb',65,9,'LED lamp (9 W)',0,1],['cfl','CFL bulb or pin-based',30,12,'LED lamp (12 W)',0,0],
+ ['led','LED (already upgraded)',30,30,'',0,1]
+];
+const GROUPS=[
+ {k:'heat',l:'Heating',age:true,u:'Qty',sz:'MBH',opts:[['furnace80','Gas furnace, standard (80%)'],['furnace95','Gas furnace, high-efficiency (90%+)'],['rtu','Rooftop unit (RTU)'],['boiler','Boiler, standard'],['boilercond','Boiler, condensing'],['unitheater','Gas unit heater (hanging)'],['radiant','Infrared tube heater'],['elec','Electric baseboard or resistance'],['heatpump','Heat pump']]},
+ {k:'cool',l:'Cooling',age:true,u:'Qty',sz:'Tons',opts:[['rtu','Rooftop unit'],['split','Split AC (outdoor condenser)'],['window','Window or wall unit'],['ptac','PTAC (through-wall)'],['hp','Heat pump']]},
+ {k:'light',l:'Lighting fixtures',u:'Qty',opts:LIGHTS.map(x=>[x[0],x[1]])},
+ {k:'win',l:'Windows',u:'Qty',opts:[['low','Newer double-pane'],['dbl','Older double-pane'],['single','Single-pane']]},
+ {k:'refr',l:'Refrigeration',u:'Qty',noscore:true,opts:[]},
+ {k:'ctl',l:'Thermostat and controls',single:true,opts:[['bms','Smart or building controls'],['prog','Programmable, in use'],['manual','Manual, same temp all day']]},
+ {k:'ins',l:'Insulation and drafts',single:true,opts:[['good','Good'],['avg','Average'],['poor','Poor or drafty']]}
+];
+// Refrigeration items: [key, label, unit, measures: [code, exact measure name, $ per unit]]
+// Codes and amounts: Consumers Energy 2027 Business Energy Efficiency Incentive Application.
+const REFR=[
+ ['wic_sp','Walk-in cooler evaporator fan motor, shaded pole','motors',[['RL203','Medium-Temp Walk-In, Replacing Shaded Pole Motor (33°F to 50°F)',110],['RL110c','Walk-In Cooler or Freezer Evaporator Fan Speed Controls, Shaded Pole Motor (per controller)',130]]],
+ ['wif_sp','Walk-in freezer evaporator fan motor, shaded pole','motors',[['RL204','Low-Temp Walk-In, Replacing Shaded Pole Motor (32°F or below)',130],['RL110c','Walk-In Cooler or Freezer Evaporator Fan Speed Controls, Shaded Pole Motor (per controller)',130]]],
+ ['wic_psc','Walk-in cooler evaporator fan motor, PSC','motors',[['RL205','Medium-Temp Walk-In, Replacing Permanent Split Capacitor Motor',35],['RL110b','Walk-In Cooler or Freezer Evaporator Fan Speed Controls, Permanent Split Capacitor Motor (per controller)',120]]],
+ ['wif_psc','Walk-in freezer evaporator fan motor, PSC','motors',[['RL206','Low-Temp Walk-In, Replacing Permanent Split Capacitor Motor',45],['RL110b','Walk-In Cooler or Freezer Evaporator Fan Speed Controls, Permanent Split Capacitor Motor (per controller)',120]]],
+ ['wi_ecm','Walk-in evaporator fan motor, already ECM (no fan control)','motors',[['RL110a','Walk-In Cooler or Freezer Evaporator Fan Speed Controls, Electronically Commutated Motor (per controller)',35]]],
+ ['casec_sp','Display case fan motor, cooler, shaded pole','motors',[['RL201','Medium-Temp Case, Replacing Shaded Pole Motor (33°F to 50°F)',45]]],
+ ['casef_sp','Display case fan motor, freezer, shaded pole','motors',[['RL202','Low-Temp Case, Replacing Shaded Pole Motor (32°F or below)',55]]],
+ ['door_ash','Glass case doors with anti-sweat heaters always on','doors',[['RL108','Case Cooler or Freezer Anti-Sweat Heater Controls',75],['RL207a','No-Heat Case Cooler or Freezer Doors (No Anti-Sweat Heater), if doors are replaced',200]]],
+ ['open_c','Open cooler case, no doors','linear ft',[['RL208a','Adding Case Cooler Doors (33°F to 50°F), electric and gas customer',100],['RL210','Open Case Cooler or Freezer Night Covers, if doors are not added',20]]],
+ ['open_f','Open freezer case, no doors','linear ft',[['RL209a','Adding Case Freezer Doors (0°F to 32°F), electric and gas customer',150],['RL210','Open Case Cooler or Freezer Night Covers, if doors are not added',20]]],
+ ['case_fl','Fluorescent lighting in display cases','linear ft',[['RL116','LED Lighting for Case Cooler or Freezer',10]]],
+ ['case_occ','Case doors with LED lights always on','doors',[['RL117','Occupancy Sensors for Case Cooler or Freezer LED Lighting',20]]],
+ ['strip_c','Walk-in cooler doorway, no strip curtain','sq ft of doorway',[['RL211','Refrigerated Space Doorway Strip Curtains, Medium Temp (33°F to 50°F)',8]]],
+ ['strip_f','Walk-in freezer doorway, no strip curtain','sq ft of doorway',[['RL212','Refrigerated Space Doorway Strip Curtains, Low Temp (0°F to 32°F)',25]]],
+ ['gasket','Torn walk-in door gaskets','linear ft',[['RL213a','Walk-In Cooler or Freezer Door Gasket Seals',5]]],
+ ['defrost','Walk-in with timed defrost only','tons',[['RL109','Walk-In Cooler or Freezer Defrost Controls',20]]],
+ ['fhp','Refrigeration condenser, no floating head pressure','tons',[['RL103b','Refrigeration Condenser Floating Head Pressure Controls, Non-Grocery Store Systems',175]]]
+];
+const QM_LINK='https://www.clearesult.com/partner-hub/program-resources/consumers-energy-business/Incentive-Application';
+function qualified(){
+  const out=[],sq=v('esq'),hrs=v('lh')||3500,wk=hrs/52,fl=Math.max(1,Math.round(v('fs'))||1);
+  const add=(code,name,action,qty,unit,rate,est,note)=>out.push({code,name,action,qty,unit,rate,est,note});
+  const lt=wk<40?'LT500':wk<=70?'LT501':wk<=140?'LT502':'LT503';
+  let ledW=0,kwhAll=0;
+  for(const r of rowsOf('light')){
+    const L=LIGHTS.find(x=>x[0]===r.t);if(!L||L[0]==='led')continue;
+    const q=+r.q,kwh=q*(L[2]-L[3])*hrs/1000;ledW+=q*L[3];kwhAll+=kwh;
+    const code=L[5]?'LT504':lt,name=L[5]?'Exterior LED':`Interior LED (${lt==='LT500'?'under 40':lt==='LT501'?'40 to 70':lt==='LT502'?'71 to 140':'over 140'} hrs/week)`;
+    add(code,name,`${q} ${L[1]} → ${L[4]}`,q,'fixtures','$0.08 per kWh saved',kwh*0.08,`${Math.round(kwh).toLocaleString()} kWh/yr saved (${L[2]} W → ${L[3]} W at ${hrs.toLocaleString()} hrs).${L[6]?'':' No program default wattage for this fixture: photograph the nameplate.'} Pre-notification required.`);
+  }
+  if(ledW)add('LC102','Interior Lighting Occupancy Sensors per Watt','Add occupancy sensors to the new LED fixtures',Math.round(ledW),'watts controlled','$0.08 per watt',ledW*0.08,'Optional add-on; only for spaces that are not always occupied.');
+  const rate=(lo,hi)=>lo===hi?`$${lo.toFixed(2)}`:`$${lo.toFixed(2)}–$${hi.toFixed(2)}`;
+  let units=0,gasUnits=0;
+  for(const r of rowsOf('heat')){
+    const q=+r.q,s=+r.s||0,mbh=s*q,old=r.a==='old';units+=q;
+    const est=(lo,hi)=>mbh?(lo+hi)/2*mbh:null,sz=s?`${q} × ${(s*1000).toLocaleString()} BTU`:`${q} unit${q>1?'s':''}`;
+    if(['furnace80','furnace95','rtu','unitheater'].includes(r.t)){gasUnits+=q;
+      add(s>=300?'TU106b':'TU106a','Forced-Air Furnace, Unit Heater or Rooftop Unit (RTU) Tune-Up',`Tune up ${sz} (${label('heat',r.t)})`,q,'units',s>=300?'$125 each':'$100 each',old&&r.t!=='furnace95'?null:q*(s>=300?125:100),(old&&r.t!=='furnace95'?'Alternative if the unit is not replaced. ':'')+(s?'':'Assumes 40 to 299 MBH; $125 each if 300 MBH or more.'))}
+    if(r.t==='furnace80')add('HV315–HV318','Furnace, 92%+ AFUE (rate depends on size and AFUE)',`Replace ${sz} with 92%+ AFUE furnaces`,q,'MBH',rate(2,4)+' per MBH',est(2,4),mbh?'Midpoint shown; 95%+ AFUE earns the higher rate.':'Enter the MBH size to estimate.');
+    if(r.t==='rtu'&&old)add('HV312','Condensing Rooftop Heating Unit, 92%+ AFUE',`Replace heating section of ${sz}`,q,'MBH','$25 per MBH',mbh?25*mbh:null,'Confirm this amount on the current application before quoting.'+(mbh?'':' Enter the MBH size to estimate.'));
+    if(r.t==='boiler'){add('HV304','Hydronic Boiler, 90%+ efficiency',`Replace ${sz} with condensing boilers`,q,'MBH','$2.00 per MBH',mbh?2*mbh:null,'88% to 89.9% boilers qualify for HV303 at $1.50/MBH.');}
+    if(r.t==='boiler'||r.t==='boilercond'){
+      const tu=s>=1200?['TU101c',350]:s>=500?['TU101b',250]:['TU101a',150];
+      add(tu[0],'Space-Heating Boiler Tune-Up',`Tune up ${sz}`,q,'boilers',`$${tu[1]} each`,q*tu[1],s?'Boilers 110 MBH or larger; see tune-up checklist in the application appendix.':'Assumes 110 to 499 MBH.');
+      add('BA306','Outdoor Reset Control (boilers)','Add outdoor reset if the boiler has none',q,'MBH','$0.70 per MBH',mbh?.7*mbh:null,'Only if no outdoor reset control today.');}
+    if(r.t==='unitheater'){add('HV313/HV314','Natural Gas Infrared Heaters',`Replace ${sz} with infrared heaters`,q,'MBH',rate(5,9)+' per MBH',est(5,9),'Requires the setpoint-reduction affidavit.');
+      add('HV309–HV311','High-Efficiency Unit Heaters, 92%+ AFUE',`Or replace ${sz} with condensing unit heaters`,q,'MBH',rate(3.99,7.91)+' per MBH',est(3.99,7.91),'Alternative to infrared; 95%+ AFUE earns the higher rate.');}
+    if(r.t==='elec'||(r.t==='heatpump'&&old))add('HV106b','Ductless Mini-Split Heat Pump (15.2 SEER2, 8.0 HSPF2)',`Replace ${sz} with heat pumps`,q,'tons','$100 per ton',null,'Enter cooling tons on a Cooling row to estimate.');
+  }
+  for(const r of rowsOf('cool')){
+    const q=+r.q,t=+r.s||0,tons=t*q,old=r.a==='old',sz=t?`${q} × ${t} tons`:`${q} unit${q>1?'s':''}`;
+    if((r.t==='rtu'||r.t==='split'||r.t==='hp')&&old){
+      const c=!t?['HV101','$30–$40 per ton',null]:t<5.4?['HV101a','$30 per ton (15.2 SEER2)',30]:t<20?['HV101b','$40 per ton (12.0 EER, 16.8 IEER)',40]:t<=63?['HV101d','$30 per ton (12.5 EER, 15.5 IEER)',30]:['HV101e','$30 per ton (11.4 IEER)',30];
+      add(c[0],'Unitary and Split Air Conditioners and Heat Pumps',`Replace ${sz}`,q,'tons',c[1],c[2]&&tons?c[2]*tons:null,t?'':'Enter tons to estimate.');}
+    if(r.t==='rtu')add('BA108','Air-Side Economizer',`Add or repair economizers on ${sz}`,q,'tons','$15 per ton',tons?15*tons:null,'Only if the unit has no working economizer.');
+    if(r.t==='window')add('HV106a','Ductless Mini-Split AC (15.2 SEER2)',`Replace ${sz} with mini-splits`,q,'tons','$100 per ton',tons?100*tons:null,t?'':'Enter tons to estimate.');
+    if(r.t==='ptac'&&old)add('HV104','Packaged Terminal Air Conditioner (PTAC)',`Replace ${sz}`,q,'units','$50–$70 per unit',q*60,'HV105 heat pump PTHP pays $100–$195 per unit.');
+  }
+  const c=sel('ctl');
+  if(c==='manual'||c==='prog'){const n=Math.max(1,units||1);
+    add('BA202a','Programmable Thermostats, air conditioning and natural gas heat',`Install ${n} programmable or smart thermostat${n>1?'s':''}`,n,'thermostats','$48 each',48*n,'BA202b $40 if gas heat only.');
+    if(sq)add('BA203a','Occupancy Sensor Control for Smart Thermostat',`Occupancy control over ${Math.round(sq).toLocaleString()} sq ft`,Math.round(sq),'sq ft','$0.04 per sq ft',.04*sq,'Optional upgrade to smart thermostats with occupancy sensors.');}
+  const n=sel('ins');
+  if(n==='poor'||n==='avg'){const roof=sq?sq/fl:0;
+    add('BE102a','Flat Roof Insulation, R-10 to R-18',roof?`Insulate about ${Math.round(roof).toLocaleString()} sq ft of roof`:'Insulate the roof',Math.round(roof),'sq ft','$0.16 per sq ft',roof?.16*roof:null,'Natural gas customers; pre-notification required.');
+    if(n==='poor')add('BE101','Wall Insulation','Insulate exterior walls',0,'sq ft','$0.60 per sq ft',null,'Measure wall area to estimate.');}
+  for(const r of rowsOf('refr')){
+    const R=REFR.find(x=>x[0]===r.t);if(!R)continue;const q=+r.q;
+    R[3].forEach(([code,name,amt],i)=>add(code,name,`${q} ${R[2]}: ${R[1].toLowerCase()}`,q,R[2],`$${amt} per ${R[2].replace(/s$/,'').replace('linear ft','linear foot').replace('sq ft of doorway','sq ft')}`,i===0||R[3].length===1?amt*q:null,(i>0?'Alternative or add-on. ':'')+'Electric customers; pre-notification required.'));
+  }
+  return out;
+}
+function renderQM(){
+  const list=qualified();
+  if(!list.length){$('qm').innerHTML='<p class="hint">Fill in the walk-through above and the measures this site qualifies for will appear here.</p>';$('qmCopy').hidden=true;return}
+  const tot=list.reduce((s,x)=>s+(x.est||0),0);
+  $('qm').innerHTML=`<div class="stat key" style="margin:10px 0 4px"><b>${money(tot)}</b><span>Estimated incentives from the items that can be priced (alternatives not counted)</span></div>
+  <div class="ops">${list.map(x=>`<div class="op"><strong>${esc(x.code)} · ${esc(x.name)}</strong><span>${esc(x.action)} · ${esc(x.rate)}${x.note?' · '+esc(x.note):''}</span><b>${x.est!=null?money(x.est):'—'}</b></div>`).join('')}</div>`;
+  $('qmCopy').hidden=false;
+  $('qmCopy').onclick=async()=>{
+    const txt='Qualified measures, Consumers Energy business incentives\n'+list.map(x=>`${x.code} – ${x.name}\n  ${x.action} | ${x.rate} | est. ${x.est!=null?money(x.est):'n/a'}${x.note?'\n  '+x.note:''}`).join('\n')+`\nEstimated total: ${money(tot)}`;
+    try{await navigator.clipboard.writeText(txt);$('qmCopy').textContent='Copied'}catch(e){$('qmCopy').textContent='Copy failed'}
+    setTimeout(()=>$('qmCopy').textContent='Copy measure list',1800);
+  };
+}
+GROUPS.find(g=>g.k==='refr').opts=REFR.map(x=>[x[0],x[1]+' ('+x[2]+')']);
+// common equipment sizes
+const MBH_OPTS=[40,60,80,100,120,150,200,250,300,400,500,750,1000,1500,2000].map(m=>[String(m),(m*1000).toLocaleString()+' BTU']);
+const TON_OPTS=[1.5,2,2.5,3,3.5,4,5,6,7.5,8.5,10,12.5,15,20,25,30,40,50].map(t=>[String(t),t+' ton']);
+let eq={};
+const blankEq=()=>{eq={};for(const g of GROUPS)eq[g.k]=[{t:'',a:'',q:1}]};
+const optHtml=(os,v,ph)=>`<option value="">${ph}</option>`+os.map(([k,t])=>`<option value="${k}"${k===v?' selected':''}>${esc(t)}</option>`).join('');
+function renderEq(){
+  $('eqForm').innerHTML=GROUPS.map(g=>`<fieldset><legend>${esc(g.l)}</legend>${eq[g.k].map((r,i)=>`<div class="eqrow${g.age?' aged':''}${g.sz?' sized':''}${g.single?' one':''}" data-g="${g.k}" data-i="${i}">
+   <select data-f="t" aria-label="${esc(g.l)} type">${optHtml(g.opts,r.t,'Choose…')}</select>
+   ${g.age?`<select data-f="a" aria-label="Age">${optHtml(AGES,r.a,'Age…')}</select>`:''}
+   ${g.single?'':`<input data-f="q" type="number" min="0" step="1" inputmode="numeric" value="${+r.q||''}" aria-label="${g.u}" placeholder="${g.u}">`}
+   ${g.sz?`<select data-f="s" aria-label="Size each">${optHtml(g.sz==='MBH'?MBH_OPTS:TON_OPTS,String(r.s||''),'Size…')}</select>`:''}
+   ${g.single?'':i>0?`<button type="button" class="rm" data-rm aria-label="Remove row">×</button>`:'<span></span>'}
+  </div>`).join('')}${g.single?'':`<button type="button" class="ghost add" data-add="${g.k}">+ Add another</button>`}</fieldset>`).join('');
+}
+$('eqForm').addEventListener('input',e=>{
+  const row=e.target.closest('.eqrow'),f=e.target.dataset.f;if(!row||!f)return;
+  const r=eq[row.dataset.g][+row.dataset.i];r[f]=f==='q'||f==='s'?Math.max(0,parseFloat(e.target.value)||0):e.target.value;energy();
+});
+$('eqForm').addEventListener('click',e=>{
+  const a=e.target.closest('[data-add]'),x=e.target.closest('[data-rm]');
+  if(a){eq[a.dataset.add].push({t:'',a:'',q:1});renderEq();const rows=$('eqForm').querySelectorAll(`.eqrow[data-g="${a.dataset.add}"] select`);const last=[...rows].filter(s=>s.dataset.f==='t').pop();last&&last.focus();energy()}
+  if(x){const row=x.closest('.eqrow');eq[row.dataset.g].splice(+row.dataset.i,1);renderEq();energy()}
+});
+const rowsOf=k=>(eq[k]||[]).filter(r=>r.t&&(+r.q>0||GROUPS.find(g=>g.k===k).single));
+// main type in a group, by quantity (used to tell if heat is electric)
+function sel(k){let best='',bq=-1;for(const r of rowsOf(k)){const q=+r.q||1;if(q>bq){bq=q;best=r.t}}return best}
+const label=(k,t)=>{const o=GROUPS.find(g=>g.k===k).opts.find(o=>o[0]===t);return o?o[1]:t};
+function ops(){
+  const o={},add=(n,d,e,g)=>{const x=o[n]||(o[n]={n,d,e:0,g:0,k:0});x.e+=e;x.g+=g};
+  const weigh=k=>{const rs=rowsOf(k),tot=rs.reduce((s,r)=>s+(+r.q||1),0);return rs.map(r=>({...r,w:(+r.q||1)/tot}))};
+  for(const r of weigh('heat')){
+    const old=r.a==='old',mid=r.a==='mid',w=r.w,h=r.t;
+    if(h==='furnace80')add('High-efficiency furnaces','Replace 80% furnaces with 95%+ condensing units',0,.11*w);
+    if(h==='rtu')old?add('Replace rooftop units','Old RTUs lose efficiency; new high-efficiency units',0,.08*w):add('RTU tune-up and economizer check','Clean coils, fix stuck economizer dampers, check refrigerant',.04*w,.03*w);
+    if(h==='boiler')add('Condensing boiler','Replace standard boilers with condensing boilers',0,.12*w);
+    if(h==='unitheater')add('Infrared radiant heat','Swap hanging unit heaters for infrared tube heaters',0,.20*w);
+    if(h==='elec')add('Switch to heat pumps','Heat pumps use a third to half the electricity of resistance heat',.25*w,0);
+    if(old&&!['rtu','elec','heatpump','furnace80','boiler'].includes(h))add('Replace aging heating equipment','Equipment over 20 years old runs well below its rated efficiency',0,.08*w);
+    if(old&&['furnace80','boiler'].includes(h))add('Replace aging heating equipment','Over 20 years old: replacement savings are larger',0,.04*w);
+    if(mid&&h&&!['rtu','elec','heatpump'].includes(h))add('Heating tune-up','Burner tune-up, filters and controls',0,.03*w);
+    if(h==='heatpump'&&old)add('Replace aging heat pumps','Newer heat pumps are far more efficient',.10*w,0);
+  }
+  for(const r of weigh('cool')){
+    const old=r.a==='old',w=r.w;
+    if(r.t==='window'||r.t==='ptac')add('Ductless mini-splits','Replace window, wall and PTAC units with mini-split heat pumps',.06*w,0);
+    else if(old)add('Replace old cooling equipment','High-efficiency replacement for units over 20 years old',.10*w,0);
+    else if(r.a==='mid'&&r.t!=='hp')add('Cooling tune-up','Clean coils and check refrigerant charge',.03*w,0);
+  }
+  for(const r of weigh('win')){
+    if(r.t==='single')add('Window upgrade or film','Single-pane glass loses heat fast',.03*r.w,.08*r.w);
+    if(r.t==='dbl')add('Window weatherstripping','Re-seal older double-pane windows',.01*r.w,.02*r.w);
+  }
+  const c=sel('ctl'),n=sel('ins');
+  if(c==='manual')add('Smart thermostats and schedules','Set back heat and cooling when closed',.05,.10);
+  if(c==='prog')add('Tighten schedules and setbacks','Check that programs match real hours',.02,.03);
+  if(n==='poor')add('Air sealing and roof insulation','Seal drafts at doors, roof and penetrations; add insulation',.03,.12);
+  if(n==='avg')add('Air sealing','Weatherstrip doors and seal obvious gaps',.01,.04);
+  return Object.values(o);
+}
+function lighting(){
+  const hrs=v('lh')||3500,parts=[];let kwh=0;
+  for(const r of rowsOf('light')){const L=LIGHTS.find(x=>x[0]===r.t);if(!L||L[2]<=L[3])continue;const k=(+r.q)*(L[2]-L[3])*hrs/1000;kwh+=k;parts.push(`${+r.q} ${L[1]}`)}
+  return {kwh,parts,hrs};
+}
+function equipCalc(ec,gc,basis){
+  const SG=GROUPS.filter(g=>!g.noscore),answered=SG.filter(g=>rowsOf(g.k).length).length;
+  renderQM();
+  if(!answered){$('eqOut').innerHTML='';return}
+  const re=v('re'),o=ops(),L=lighting(),l$=L.kwh*re;
+  const lFrac=ec?Math.min(.6,l$/ec):0;
+  const ePct=1-o.reduce((p,x)=>p*(1-x.e),1)*(1-lFrac),gPct=1-o.reduce((p,x)=>p*(1-x.g),1);
+  const wE=ec+gc?ec/(ec+gc):.55,tot=ePct*wE+gPct*(1-wE);
+  const score=Math.max(0,Math.min(100,Math.round(100-tot*200)));
+  const grade=score>=80?'Efficient':score>=60?'Average':score>=40?'Below average':'Inefficient';
+  o.forEach(x=>{x.$=ec*x.e+gc*x.g;x.p=Math.round((x.e+x.g)*100)+'%'});
+  if(L.kwh)o.push({n:'LED lighting retrofit',d:`${L.parts.join(', ')}: saves about ${Math.round(L.kwh).toLocaleString()} kWh a year at ${L.hrs.toLocaleString()} hours`,$:l$,e:lFrac,g:0,p:money(l$)});
+  const sav=basis?ec*ePct+gc*gPct:l$;
+  o.sort((a,b)=>(b.$||0)-(a.$||0)||b.g+b.e-a.g-a.e);
+  $('eqOut').innerHTML=`<div class="score"><b>${basis?score:'–'}</b><div><strong>${basis?grade:'Add square feet for a score'}</strong><span>${answered} of ${SG.length} items checked${basis?` · up to about ${money(sav)}/yr savings, based on ${esc(basis)}`:L.kwh?` · lighting alone saves about ${money(l$)}/yr; enter square feet to price the rest`:' · enter square feet to price savings'}</span></div></div>
+  ${o.length?`<h3 class="sub">Top opportunities</h3><div class="ops">${o.map(x=>`<div class="op"><strong>${esc(x.n)}</strong><span>${esc(x.d)}</span><b>${basis||x.n==='LED lighting retrofit'?money(x.$):x.p}</b></div>`).join('')}</div>`:'<p class="verdict">No major equipment upgrades flagged.</p>'}
+  <p class="hint">Rule-of-thumb estimates for a first conversation, not an audit. Lighting uses typical fixture watts including ballast. Savings overlap, so the total is less than the sum of the lines.</p>`;
+}
+blankEq();renderEq();
+
+
+const ERAS=[
+ [1960,'Built before 1960',['Walls and roof likely have little or no insulation','Single-pane windows unless replaced','Steam or old hot-water boiler; check its age and efficiency','Air leaks at doors, windows and old penetrations']],
+ [1980,'Built 1960 to 1979, before energy codes',['Minimal insulation; roof is a big heat-loss target','Single-pane or early double-pane windows','T12 fluorescent lighting likely unless already upgraded to LED','Original HVAC long past life; ask what has been replaced and when']],
+ [2000,'Built 1980 to 1999, early energy codes',['T8 or T12 fluorescent lighting: strong LED retrofit candidate','Rooftop units likely replaced once; check age plates (15 to 20 year life)','Basic or no building controls; check thermostat scheduling','Older exit signs, exterior lighting and parking lot fixtures']],
+ [2015,'Built 2000 to 2014',['Original rooftop units now 10 to 25 years old, near end of life','T8 or T5 fluorescent lighting may still be in place','Check controls and schedules: HVAC running when closed','Look for economizers that are stuck or disabled']],
+ [9999,'Built 2015 or later',['Likely LED lighting and newer HVAC','Biggest savings are usually controls, scheduling and setpoints','Check demand spikes: equipment starting all at once','Ask about refrigeration and plug loads']]
+];
+function flags(y){
+  const yr=num(y);
+  if(!yr){$('ageEra').textContent='Year built not found. General things to check:';$('flags').innerHTML=['Lighting type (fluorescent vs LED)','Age of rooftop units or boiler (look at the nameplate)','Thermostat schedules and setpoints','Air leaks at doors and windows'].map(f=>`<li>${esc(f)}</li>`).join('');return}
+  const e=ERAS.find(x=>yr<x[0]);
+  $('ageEra').textContent=e[1]+'. Common opportunities:';
+  $('flags').innerHTML=e[2].map(f=>`<li>${esc(f)}</li>`).join('');
+}
+
+function loadRecent(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return[]}}
+function saveRecent(list){try{localStorage.setItem(KEY,JSON.stringify(list.slice(0,12)))}catch(e){}}
+function drawRecent(){
+  const list=loadRecent();
+  $('recent').classList.toggle('hide',!list.length);
+  $('recentList').innerHTML=list.map((r,i)=>`<li><button type="button" data-i="${i}">${esc(r.label||r.q)}</button></li>`).join('');
+}
+$('recentList').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const r=loadRecent()[+b.dataset.i];if(!r)return;
+  const info=r.info||{addr:r.q};setInfo(info);cur=info;
+  if(r.data){showBase(r.q);render(r.data,r.sources||[],r.q);$('status').textContent='Saved result from '+new Date(r.t).toLocaleDateString()+'. Tap Check this business to search again.';$('status').className='';}
+  else run(info);
+});
+
+function linkHtml(l,cls){
+  const u=safe(l.url);if(!u)return'';
+  return `<a class="${cls||''}" href="${esc(u)}" target="_blank" rel="noopener">${esc(l.label)}${l.sub?`<small>${esc(l.sub)}</small>`:''}</a>`;
+}
+
+function showBase(q){
+  $('out').classList.remove('hide');
+  $('addr').textContent=q;$('meta').textContent='';
+  for(const id of['sqft','yr','age'])$(id).textContent='…';
+  $('sqftL').textContent='Building sq ft';
+  $('maps').innerHTML=[
+    {label:'Google Maps',url:'https://www.google.com/maps/search/?api=1&query='+enc(q)},
+    {label:'Apple Maps',url:'https://maps.apple.com/?q='+enc(q)},
+    {label:'Street View',url:'https://www.google.com/maps/search/?api=1&query='+enc(q),sub:'Open Maps, then tap the photo'}
+  ].map((l,i)=>linkHtml(l,i<2?'main':'')).join('');
+  $('check').innerHTML=[
+    {label:'BS&A Online',url:'https://bsaonline.com/',sub:'Michigan assessing records'},
+    {label:'County assessor',url:'https://www.google.com/search?q='+enc(q+' county assessor property record')},
+    {label:'Zillow',url:'https://www.zillow.com/homes/'+enc(q)+'_rb/'},
+    {label:'LoopNet',url:'https://www.google.com/search?q='+enc('site:loopnet.com '+q)},
+    {label:'Google search',url:'https://www.google.com/search?q='+enc(q)}
+  ].map(l=>linkHtml(l)).join('');
+  $('bizName').textContent='Business at this address';
+  $('bizMeta').textContent='';
+  $('biz').innerHTML=[
+    {label:'Google reviews',url:'https://www.google.com/search?q='+enc(q+' reviews')},
+    {label:'Yelp',url:'https://www.yelp.com/search?find_loc='+enc(q)}
+  ].map(l=>linkHtml(l)).join('');
+  $('esq').value='';$('eyr').value='';$('bk').value='';$('bt').value='';
+  for(const id of['fa','fl','fw'])$(id).value='';$('fs').value=1;fpCalc();
+  $('gmMeasure').href='https://earth.google.com/web/search/'+enc(q)+'/';
+  blankEq();renderEq();
+  energy();flags(null);
+  $('det').innerHTML='';$('noteSec').classList.add('hide');$('srcSec').classList.add('hide');
+}
+
+const num=n=>typeof n==='number'&&isFinite(n)?n:(typeof n==='string'&&/^\d[\d,]*$/.test(n.trim())?+n.replace(/,/g,''):null);
+
+function render(d,sources,q){
+  d=d||{};
+  if(d.matched_address)$('addr').textContent=d.matched_address;
+  if(!cur.addr&&d.matched_address){const m=d.matched_address;$('maps').innerHTML=[{label:'Google Maps',url:'https://www.google.com/maps/search/?api=1&query='+enc(m)},{label:'Apple Maps',url:'https://maps.apple.com/?q='+enc(m)}].map(l=>linkHtml(l,'main')).join('');$('gmMeasure').href='https://earth.google.com/web/search/'+enc(m)+'/'}
+  const bits=[d.property_type,d.confidence?'Confidence: '+d.confidence:null].filter(Boolean);
+  $('meta').textContent=bits.join(' · ');
+  const sq=num(d.building_sqft);
+  $('sqft').textContent=sq?sq.toLocaleString():'Not found';
+  if(d.sqft_basis)$('sqftL').textContent='Building sq ft ('+String(d.sqft_basis).slice(0,40)+')';
+  const y=num(d.year_built);
+  $('yr').textContent=y?String(y):'Not found';
+  $('age').textContent=y?(new Date().getFullYear()-y)+' yrs':'—';
+  found={t:$('sqft').textContent,l:$('sqftL').textContent};
+  if(sq)$('esq').value=sq;
+  if(num(d.stories))$('fs').value=num(d.stories);
+  if(TYPES.some(t=>t[0]===d.benchmark_type))$('btype').value=d.benchmark_type;
+  energy();flags(y);
+
+  const b=Object.assign({},d.business||{});
+  if(!b.name&&cur.name)b.name=cur.name;
+  if(!b.phone&&cur.phone)b.phone=cur.phone;
+  if(!b.website&&/^https?:\/\//i.test(cur.web||''))b.website=cur.web;
+  else if(!b.website&&/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(cur.web||''))b.website='https://'+cur.web;
+  if(b.name)$('bizName').textContent=b.name;
+  $('bizMeta').textContent=[b.category,b.phone?'Phone '+b.phone:null].filter(Boolean).join(' · ')||(b.name?'':'No business found at this address.');
+  const bl=[];
+  if(safe(b.website))bl.push({label:'Website',url:b.website,sub:b.website.replace(/^https?:\/\/(www\.)?/i,'').replace(/\/$/,'').slice(0,40)});
+  for(const l of(Array.isArray(b.links)?b.links:[]))if(safe(l&&l.url))bl.push({label:String(l.label||'Link').slice(0,40),url:l.url});
+  const name=b.name?b.name+' ':'';
+  bl.push({label:'Google reviews',url:'https://www.google.com/search?q='+enc(name+q+' reviews')});
+  if(!bl.some(l=>/yelp\.com/i.test(l.url)))bl.push({label:'Yelp',url:b.name?'https://www.yelp.com/search?find_desc='+enc(b.name)+'&find_loc='+enc(q):'https://www.yelp.com/search?find_loc='+enc(q)});
+  $('biz').innerHTML=bl.map((l,i)=>linkHtml(l,i===0&&safe(b.website)?'main':'')).join('');
+
+  const rows=[
+    ['Stories',d.stories],['Lot size',num(d.lot_sqft)?num(d.lot_sqft).toLocaleString()+' sq ft':d.lot_sqft],
+    ['Units',d.units],['Construction',d.construction],['Owner',d.owner],['Parcel / APN',d.parcel_id],
+    ['Last sold',d.last_sale],['Assessed value',d.assessed_value]
+  ].filter(r=>r[1]!=null&&r[1]!=='');
+  $('det').innerHTML=rows.length?rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join(''):'<dd style="grid-column:1/-1">No other details found.</dd>';
+
+  if(d.notes){$('notes').textContent=d.notes;$('noteSec').classList.remove('hide')}
+  const all=[...(Array.isArray(d.sources)?d.sources:[]),...(sources||[])].filter(s=>safe(s&&s.url));
+  const seen=new Set(),uniq=all.filter(s=>!seen.has(s.url)&&seen.add(s.url)).slice(0,10);
+  if(uniq.length){$('src').innerHTML=uniq.map(s=>`<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title||s.url)}</a></li>`).join('');$('srcSec').classList.remove('hide')}
+}
+
+function run(info){
+  const q=qFrom(info);
+  if(!info.name&&!info.addr){$('status').className='err';$('status').textContent='Enter a business name or a full address.';$('f_name').focus();return}
+  cur=info;
+  showBase(q);
+  if(info.name)$('addr').textContent=labelOf(info);
+  render({},[],q);
+  $('sqft').textContent='Enter below';$('yr').textContent='Enter below';$('age').textContent='—';
+  found={t:'Enter below',l:'Building sq ft'};
+  const st=$('status');st.className='';st.textContent='Enter square feet and year built in the Energy snapshot. Use the record links to look them up.';
+  const rec=loadRecent().filter(r=>r.q.toLowerCase()!==q.toLowerCase());
+  rec.unshift({q,info,label:labelOf(info),t:Date.now()});saveRecent(rec);drawRecent();
+  $('out').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+$('search').addEventListener('submit',e=>{e.preventDefault();run(getInfo())});
+drawRecent();
+}
+</script>
+</body>
+</html>
