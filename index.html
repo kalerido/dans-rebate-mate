@@ -402,12 +402,53 @@ async function geocode(q){
     const c=j.features&&j.features[0]&&j.features[0].geometry.coordinates;if(c)return{lat:c[1],lon:c[0]}}catch(e){}
   return null;
 }
+// Fast source: OpenFreeMap vector tile (OpenStreetMap buildings, z14). Minimal Mapbox Vector Tile decoder, building layer only.
+function pbfReader(buf){let p=0;const b=new Uint8Array(buf);
+  const varint=()=>{let r=0,s=0,x;do{x=b[p++];r+=(x&0x7f)*2**s;s+=7}while(x&0x80);return r};
+  return{get pos(){return p},end:b.length,varint,
+    skip(w){if(w===0)varint();else if(w===2)p+=varint();else if(w===5)p+=4;else if(w===1)p+=8},
+    bytes(){const l=varint(),s=p;p+=l;return b.subarray(s,p)},str(){return new TextDecoder().decode(this.bytes())}}}
+function mvtBuildings(buf,z,tx,ty){
+  const out=[],r=pbfReader(buf);
+  while(r.pos<r.end){const k=r.varint();if(k>>3!==3){r.skip(k&7);continue}
+    const L=pbfReader(r.bytes()),feats=[];let name='',ext=4096;
+    while(L.pos<L.end){const t=L.varint(),f=t>>3;if(f===1)name=L.str();else if(f===2)feats.push(L.bytes());else if(f===5)ext=L.varint();else L.skip(t&7)}
+    if(name!=='building')continue;
+    const n=2**z,ll=(px,py)=>{const yy=(ty+py/ext)/n;return[Math.atan(Math.sinh(Math.PI*(1-2*yy)))*180/Math.PI,(tx+px/ext)/n*360-180]};
+    for(const fb of feats){const F=pbfReader(fb);let geom=null,type=0;
+      while(F.pos<F.end){const t=F.varint(),f=t>>3;if(f===3)type=F.varint();else if(f===4)geom=F.bytes();else F.skip(t&7)}
+      if(type!==3||!geom)continue;
+      const G=pbfReader(geom),rings=[];let x=0,y=0,ring=null,edge=false;
+      while(G.pos<G.end){const c=G.varint(),id=c&7,cnt=c>>3;
+        if(id===7){if(ring)rings.push(ring);ring=null;continue}
+        for(let i=0;i<cnt;i++){const dx=G.varint(),dy=G.varint();x+=(dx>>>1)^-(dx&1);y+=(dy>>>1)^-(dy&1);
+          if(x<=0||y<=0||x>=ext||y>=ext)edge=true;
+          if(id===1)ring=[[x,y]];else ring.push([x,y])}}
+      // Exterior rings have positive signed area in tile coords; each starts a new polygon.
+      let poly=null;
+      for(const rg of rings){let s=0;for(let i=0;i<rg.length;i++){const a=rg[i],c=rg[(i+1)%rg.length];s+=a[0]*c[1]-c[0]*a[1]}
+        const g=rg.map(p=>ll(p[0],p[1]));
+        if(s>0){poly={outer:[g],inner:[],edge};out.push(poly)}else if(poly)poly.inner.push(g)}
+    }
+  }
+  return out;
+}
+let OFM=null;
+async function tileBldgs(lat,lon){
+  if(!OFM)OFM=(await (await fetch('https://tiles.openfreemap.org/planet')).json()).tiles[0];
+  const z=14,n=2**z,fx=(lon+180)/360*n,fy=(1-Math.log(Math.tan(lat*Math.PI/180)+1/Math.cos(lat*Math.PI/180))/Math.PI)/2*n;
+  const tx=Math.floor(fx),ty=Math.floor(fy);
+  const r=await fetch(OFM.replace('{z}',z).replace('{x}',tx).replace('{y}',ty));if(!r.ok)throw new Error('tile '+r.status);
+  return mvtBuildings(await r.arrayBuffer(),z,tx,ty).map((b,i)=>{
+    const area=b.outer.reduce((a,r)=>a+ringArea(r),0)-b.inner.reduce((a,r)=>a+ringArea(r),0);
+    return{id:'t'+i,outer:b.outer,inner:b.inner,area,levels:null,name:'',num:'',street:'',edge:b.edge}}).filter(b=>edgeDist([lat,lon],b)<250);
+}
 async function overpass(lat,lon){
   const ql=`[out:json][timeout:25];(way["building"](around:120,${lat},${lon});relation["building"](around:120,${lat},${lon}););out geom;`;
-  for(const u of['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter']){
-    try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(ql),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
-      if(r.ok)return(await r.json()).elements||[]}catch(e){}
-  }
+  const one=async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
+    try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(ql),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:c.signal});
+      if(!r.ok)throw 0;return(await r.json()).elements||[]}finally{clearTimeout(t)}};
+  try{return await Promise.any(['https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'].map(one))}catch(e){}
   throw new Error('The building outline service is busy. Try again in a minute, or trace it yourself.');
 }
 function toBldgs(els){
@@ -449,6 +490,14 @@ function fpApply(){
   $('fa').value=ft?Math.round(ft):'';fpCalc();
 }
 function fpAddPt(ll){FP.trace.push(ll);$('fpUndo').hidden=false;fpDraw();fpApply()}
+function fpPick(q){
+  const pt=FP.pt,hit=FP.bldgs.filter(b=>b.outer.some(r=>inRing(pt,r)));
+  let pick=hit.sort((a,b)=>a.area-b.area)[0];
+  if(!pick){const num=(q.match(/^\s*(\d+)/)||[])[1],ql=q.toLowerCase();
+    pick=num&&FP.bldgs.find(b=>b.num===num&&b.street&&ql.includes(b.street.toLowerCase().split(' ')[0]))}
+  if(!pick){const n=FP.bldgs.slice().sort((a,b)=>edgeDist(pt,a)-edgeDist(pt,b))[0];if(edgeDist(pt,n)<40)pick=n}
+  FP.hit=hit.length>0;return pick||null;
+}
 async function fpAuto(){
   const q=FP.q||$('addr').textContent;if(!q){$('fpMsg').textContent='Look up an address first.';return}
   const b=$('fpAuto');b.disabled=true;$('fpMsg').textContent='Finding the address…';
@@ -456,16 +505,15 @@ async function fpAuto(){
     const g=await geocode(q);if(!g)throw new Error('Could not find that address on the map. Try the full street, city and state.');
     await fpEnsureMap(g.lat,g.lon);FP.pt=[g.lat,g.lon];FP.tracing=false;FP.trace=[];$('fpUndo').hidden=true;$('fpTrace').textContent='Trace it myself';
     $('fpMsg').textContent='Loading building outlines…';
-    FP.bldgs=toBldgs(await overpass(g.lat,g.lon));FP.sel.clear();
+    try{FP.bldgs=await tileBldgs(g.lat,g.lon)}catch(e){FP.bldgs=[]}
+    FP.sel.clear();
+    let pick=fpPick(q);
+    if(!FP.bldgs.length||(pick&&pick.edge)){$('fpMsg').textContent='Loading building outlines (this one can take up to 20 seconds)…';
+      try{FP.bldgs=toBldgs(await overpass(g.lat,g.lon));pick=fpPick(q)}catch(e){if(!FP.bldgs.length)throw e}}
     if(!FP.bldgs.length){fpDraw();$('fpMsg').textContent='No building outlines on file here. Tap "Trace it myself" and tap each corner of the roof.';return}
-    const pt=FP.pt,hit=FP.bldgs.filter(b=>b.outer.some(r=>inRing(pt,r)));
-    let pick=hit.sort((a,b)=>a.area-b.area)[0];
-    if(!pick){const num=(q.match(/^\s*(\d+)/)||[])[1],ql=q.toLowerCase();
-      pick=num&&FP.bldgs.find(b=>b.num===num&&b.street&&ql.includes(b.street.toLowerCase().split(' ')[0]))}
-    if(!pick){const n=FP.bldgs.slice().sort((a,b)=>edgeDist(pt,a)-edgeDist(pt,b))[0];if(edgeDist(pt,n)<40)pick=n}
     if(pick){FP.sel.add(pick.id);const bb=L.latLngBounds(pick.outer[0]);FP.map.fitBounds(bb.pad(.8),{maxZoom:20})}
     fpDraw();fpApply();
-    if(pick&&!hit.length)$('fpMsg').textContent='The address pin (red dot) is not on a building, so this is the closest outline. Check it is the right one, and tap the correct building if not. '+$('fpMsg').textContent;
+    if(pick&&!FP.hit)$('fpMsg').textContent='The address pin (red dot) is not on a building, so this is the closest outline. Check it is the right one, and tap the correct building if not. '+$('fpMsg').textContent;
   }catch(e){$('fpMsg').textContent=e.message||'Something went wrong. Try again.'}
   finally{b.disabled=false}
 }
