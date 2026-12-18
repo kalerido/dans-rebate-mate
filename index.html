@@ -153,10 +153,9 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 
 <section class="card" id="aiSec">
 <h2>Research with AI</h2>
-<p class="meta">Runs on your own AI app and subscription. Open it with the question filled in, or copy the question and paste it in.</p>
+<p class="meta">Runs on your Claude subscription and checks Zillow. Open Claude with the question filled in, or copy the question and paste it in.</p>
 <div class="links" style="margin-top:10px">
 <a class="main" id="aiClaude" href="https://claude.ai/new" target="_blank" rel="noopener">Ask Claude</a>
-<a id="aiGpt" href="https://chatgpt.com/" target="_blank" rel="noopener">Ask ChatGPT</a>
 <button type="button" id="aiCopy" class="ghost">Copy question</button>
 </div>
 <label for="aiPaste" style="margin-top:14px">Paste the AI's answer</label>
@@ -602,12 +601,12 @@ function showBase(q){
     {label:'Street View',url:'https://www.google.com/maps/search/?api=1&query='+enc(q),sub:'Open Maps, then tap the photo'}
   ].map((l,i)=>linkHtml(l,i<2?'main':'')).join('');
   $('check').innerHTML=[
+    {label:'Zillow',url:'https://www.zillow.com/homes/'+enc(q)+'_rb/',sub:'Square feet and year built'},
     {label:'BS&A Online',url:'https://bsaonline.com/',sub:'Michigan assessing records'},
     {label:'County assessor',url:'https://www.google.com/search?q='+enc(q+' county assessor property record')},
-    {label:'Zillow',url:'https://www.zillow.com/homes/'+enc(q)+'_rb/'},
     {label:'LoopNet',url:'https://www.google.com/search?q='+enc('site:loopnet.com '+q)},
     {label:'Google search',url:'https://www.google.com/search?q='+enc(q)}
-  ].map(l=>linkHtml(l)).join('');
+  ].map((l,i)=>linkHtml(l,i===0?'main':'')).join('');
   $('bizName').textContent='Business at this address';
   $('bizMeta').textContent='';
   $('biz').innerHTML=[
@@ -672,20 +671,19 @@ function render(d,sources,q){
 
 function aiPrompt(i){
   const who=[i.name,i.addr||i.city].filter(Boolean).join(', ');
-  return `Look up this commercial building in public records (county or city assessor, BS&A Online, LoopNet, Zillow) and business listings: ${who}${i.phone?' (phone '+i.phone+')':''}.
-Answer in exactly this format, using "unknown" if you can't find it, and only report numbers you found in a source:
+  return `Look up this building on Zillow only (zillow.com), and use no other source: ${who}${i.phone?' (phone '+i.phone+')':''}.
+Find its Zillow listing or property page. Answer in exactly this format, using "unknown" if Zillow doesn't show it, and only report numbers shown on Zillow:
 Square feet: <total building square feet, not lot size>
 Year built: <year>
 Stories: <number>
 Building type: <office, retail, restaurant, warehouse, etc.>
 Business website: <url>
 Social and review links: <urls>
-Sources: <urls you used>`;
+Zillow link: <url of the Zillow page>`;
 }
 function aiSetup(i){
   const t=aiPrompt(i);
   $('aiClaude').href='https://claude.ai/new?q='+enc(t);
-  $('aiGpt').href='https://chatgpt.com/?q='+enc(t);
   $('aiCopy').onclick=async()=>{try{await navigator.clipboard.writeText(t);$('aiCopy').textContent='Copied'}catch(e){$('aiCopy').textContent='Copy failed'}setTimeout(()=>$('aiCopy').textContent='Copy question',1800)};
   $('aiPaste').value='';$('aiMsg').textContent='';
 }
@@ -698,7 +696,7 @@ $('aiFill').addEventListener('click',()=>{
   if(sq&&sq>100){$('esq').value=Math.round(sq);$('esq').dispatchEvent(new Event('input'));got.push(Math.round(sq).toLocaleString()+' sq ft')}
   if(yr&&yr>1700){$('eyr').value=yr;$('eyr').dispatchEvent(new Event('input'));got.push('built '+yr)}
   if(st&&st<100){$('fs').value=st;got.push(st+' stories')}
-  $('aiMsg').textContent=got.length?'Filled in: '+got.join(', ')+'. Check the sources the AI gave.':'Could not find square feet or year built in that text. Type them into the Energy snapshot instead.';
+  $('aiMsg').textContent=got.length?'Filled in: '+got.join(', ')+'. Check the Zillow link Claude gave.':'Could not find square feet or year built in that text. Type them into the Energy snapshot instead.';
 });
 
 function run(info){
