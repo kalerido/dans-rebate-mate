@@ -140,6 +140,7 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 </div>
 <label for="gkey" style="margin-top:12px">Google API key (shared with the Checker, saved on this device)</label>
 <input id="gkey" type="password" autocomplete="off" placeholder="Paste your key" style="width:100%">
+<div style="margin-top:6px"><button type="button" id="showkey">Show key</button> <button type="button" id="copykey">Copy key</button> <span id="keymsg" class="hint"></span></div>
 <p class="hint">Google Maps lookups: up to 40 a day across both apps, to stay free.</p>
 </details>
 
@@ -945,6 +946,13 @@ function run(info){
 const GS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 $('gkey').value=GS.get('gkey')||'';
 $('gkey').addEventListener('change',()=>GS.set('gkey',$('gkey').value.trim()));
+function keyTools(sh,cp,msg){
+  sh.onclick=()=>{const k=$('gkey'),hid=k.type==='password';k.type=hid?'text':'password';sh.textContent=hid?'Hide key':'Show key'};
+  cp.onclick=async()=>{const k=$('gkey'),v=k.value.trim();if(!v){msg.textContent='No key saved.';return}
+    try{await navigator.clipboard.writeText(v)}catch(e){const t=k.type;k.type='text';k.select();document.execCommand('copy');k.type=t}
+    msg.textContent='Copied.';setTimeout(()=>msg.textContent='',2500)};
+}
+keyTools($('showkey'),$('copykey'),$('keymsg'));
 async function gLookup(q,st){
   $('gInfo').innerHTML='';
   const key=GS.get('gkey');
