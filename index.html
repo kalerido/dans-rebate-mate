@@ -23,6 +23,7 @@ main{padding:0 16px 48px}
 [hidden]{display:none!important}
 #gate{min-height:100vh;display:grid;place-items:center;padding:16px}#gateForm{width:min(360px,100%);display:grid;gap:12px}#gateForm h1{font-size:28px;margin-bottom:6px}
 #settings{margin-top:16px}#settings summary{min-height:28px;font-weight:600;cursor:pointer;list-style:none}#settings summary::after{content:" ▾";color:var(--soft)}
+details.fold{margin-top:16px}details.fold>summary{min-height:28px;font-weight:600;cursor:pointer;list-style:none}details.fold>summary::-webkit-details-marker,#settings summary::-webkit-details-marker{display:none}details.fold>summary::after{content:" ▾";color:var(--soft)}details.fold[open]>summary{margin-bottom:10px}
 .card{border-color:transparent}
 label{font-weight:600;display:block;margin-bottom:6px}
 .row{display:flex;gap:10px;flex-wrap:wrap}
@@ -67,7 +68,6 @@ details#fp{margin-top:14px;border:1.5px solid var(--line);border-radius:12px;pad
 details#fp summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
 details#fp .grid2{margin-top:0}
 textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink);resize:vertical}
-#aiSec .links button{min-height:48px}
 h3.sub{font-size:18px;margin:22px 0 4px}
 .bars{margin-top:14px;display:grid;gap:8px}
 .bar{display:grid;grid-template-columns:6.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
@@ -151,21 +151,8 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <div class="stat"><b id="age">…</b><span>Building age</span></div>
 </div>
 
-<section class="card" id="aiSec">
-<h2>Research with AI</h2>
-<p class="meta">Runs on your Claude subscription and checks Zillow. Open Claude with the question filled in, or copy the question and paste it in.</p>
-<div class="links" style="margin-top:10px">
-<a class="main" id="aiClaude" href="https://claude.ai/new" target="_blank" rel="noopener">Ask Claude</a>
-<button type="button" id="aiCopy" class="ghost">Copy question</button>
-</div>
-<label for="aiPaste" style="margin-top:14px">Paste the AI's answer</label>
-<textarea id="aiPaste" rows="4" placeholder="Square feet: 5,000&#10;Year built: 1975"></textarea>
-<button type="button" id="aiFill" class="ghost" style="margin-top:8px">Fill in square feet and year built</button>
-<p class="hint" id="aiMsg"></p>
-</section>
-
-<section class="card" id="energy">
-<h2>Energy snapshot</h2>
+<details class="card fold" id="energy">
+<summary>Energy snapshot</summary>
 <p class="meta">Typical use for this kind of building, priced at Consumers Energy commercial rates.</p>
 <div class="grid2">
 <div><label for="btype">Building type</label><select id="btype"></select></div>
@@ -200,17 +187,17 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 </div>
 <div id="cmp"></div>
 <p class="hint">Medians: Energy Star Portfolio Manager U.S. national median site EUI (Aug 2024). Electric/gas split per type is a rough estimate. Default rates are all-in averages, not a specific tariff: about 15¢/kWh (EIA Michigan commercial average, raised for the 2026 Consumers increase) and $9.63/Mcf (EIA Michigan commercial gas, 2025). 1 Mcf is taken as 1,037 thousand Btu..</p>
-</section>
+</details>
 
-<section class="card" id="equip">
-<h2>Equipment walk-through</h2>
+<details class="card fold" id="equip">
+<summary>Equipment walk-through</summary>
 <p class="meta">Tap what you see on site. The score and savings update as you go.</p>
 <div id="eqForm"></div>
 <div id="eqOut"></div>
-</section>
+</details>
 
-<section class="card" id="qmSec">
-<h2>Qualified measures</h2>
+<details class="card fold" id="qmSec">
+<summary>Qualified measures</summary>
 <p class="meta">Consumers Energy 2027 Business Energy Efficiency incentives this site qualifies for, based on the walk-through.</p>
 <div id="qm"><p class="hint">Fill in the walk-through above and the measures this site qualifies for will appear here.</p></div>
 <button type="button" id="qmCopy" class="ghost" hidden style="margin-top:12px">Copy measure list</button>
@@ -219,10 +206,10 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <a href="https://consumersenergy.com/startsaving" target="_blank" rel="noopener">Incentive catalog</a>
 </div>
 <p class="hint">Incentives are capped at 75% of project cost. Products at least 50% made in Michigan earn a 20% Buy Michigan bonus. Most retrofits need a pre-notification application before work starts and must be installed within 90 days. Program questions: 888-674-2770 or BusinessEnergyEfficiency@cmsenergy.com. Amounts are from the 2027 application; check the current form before quoting.</p>
-</section>
+</details>
 
-<section class="card" id="ageSec">
-<h2>What to look for</h2>
+<details class="card fold" id="ageSec">
+<summary>What to look for</summary>
 <p class="meta" id="ageEra"></p>
 <ul class="flags" id="flags"></ul>
 <div class="links" style="margin-top:12px">
@@ -230,44 +217,44 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <a href="https://www.consumersenergy.com/business/rebates-and-discounts/custom-business-incentives" target="_blank" rel="noopener">Custom incentives</a>
 <a href="https://www.consumersenergy.com/business/savings-and-energy-solutions/large-business-solutions" target="_blank" rel="noopener">Large business programs</a>
 </div>
-</section>
+</details>
 
-<section class="card">
-<h2>Maps</h2>
+<details class="card fold">
+<summary>Maps</summary>
 <div class="links" id="maps"></div>
-</section>
+</details>
 
-<section class="card" id="bizSec">
-<h2 id="bizName">Business at this address</h2>
+<details class="card fold" id="bizSec">
+<summary id="bizName">Business at this address</summary>
 <p class="meta" id="bizMeta"></p>
 <div class="links" id="biz" style="margin-top:10px"></div>
-</section>
+</details>
 
-<section class="card hide" id="detSec">
-<h2>Building details</h2>
+<details class="card hide fold" id="detSec">
+<summary>Building details</summary>
 <dl id="det"></dl>
-</section>
+</details>
 
-<section class="card hide" id="noteSec">
-<h2>Notes</h2>
+<details class="card hide fold" id="noteSec">
+<summary>Notes</summary>
 <p class="notes" id="notes"></p>
-</section>
+</details>
 
-<section class="card hide" id="srcSec">
-<h2>Sources</h2>
+<details class="card hide fold" id="srcSec">
+<summary>Sources</summary>
 <ol class="src" id="src"></ol>
-</section>
+</details>
 
-<section class="card">
-<h2>Check the records yourself</h2>
+<details class="card fold">
+<summary>Check the records yourself</summary>
 <div class="links" id="check"></div>
-</section>
+</details>
 </div>
 
-<section id="recent" class="hide">
-<h2>Recent lookups</h2>
+<details id="recent" class="card hide fold">
+<summary>Recent lookups</summary>
 <ul id="recentList"></ul>
-</section>
+</details>
 
 <footer>Square footage and year built are entered by hand. Check the assessor record or measure the roof in Google Earth. Energy and incentive figures are estimates for a first conversation.</footer>
 </div></main>
@@ -935,36 +922,6 @@ function render(d,sources,q){
   if(uniq.length){$('src').innerHTML=uniq.map(s=>`<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title||s.url)}</a></li>`).join('');$('srcSec').classList.remove('hide')}
 }
 
-function aiPrompt(i){
-  const who=[i.name,i.addr||i.city].filter(Boolean).join(', ');
-  return `Look up this building on Zillow only (zillow.com), and use no other source: ${who}${i.phone?' (phone '+i.phone+')':''}.
-Find its Zillow listing or property page. Answer in exactly this format, using "unknown" if Zillow doesn't show it, and only report numbers shown on Zillow:
-Square feet: <total building square feet, not lot size>
-Year built: <year>
-Stories: <number>
-Building type: <office, retail, restaurant, warehouse, etc.>
-Business website: <url>
-Social and review links: <urls>
-Zillow link: <url of the Zillow page>`;
-}
-function aiSetup(i){
-  const t=aiPrompt(i);
-  $('aiClaude').href='https://claude.ai/new?q='+enc(t);
-  $('aiCopy').onclick=async()=>{try{await navigator.clipboard.writeText(t);$('aiCopy').textContent='Copied'}catch(e){$('aiCopy').textContent='Copy failed'}setTimeout(()=>$('aiCopy').textContent='Copy question',1800)};
-  $('aiPaste').value='';$('aiMsg').textContent='';
-}
-$('aiFill').addEventListener('click',()=>{
-  const t=$('aiPaste').value,grab=re=>{const m=t.match(re);return m?parseFloat(m[1].replace(/,/g,'')):null};
-  const sq=grab(/square\s*f(?:ee|oo)t[^:\d]*:?\s*([\d,]+(?:\.\d+)?)/i)||grab(/([\d,]{3,})\s*(?:sq\.?\s*ft|square feet)/i);
-  const yr=grab(/year\s*built[^:\d]*:?\s*(\d{4})/i)||grab(/built\s*(?:in\s*)?(\d{4})/i);
-  const st=grab(/stories[^:\d]*:?\s*(\d+)/i);
-  const got=[];
-  if(sq&&sq>100){$('esq').value=Math.round(sq);$('esq').dispatchEvent(new Event('input'));got.push(Math.round(sq).toLocaleString()+' sq ft')}
-  if(yr&&yr>1700){$('eyr').value=yr;$('eyr').dispatchEvent(new Event('input'));got.push('built '+yr)}
-  if(st&&st<100){$('fs').value=st;got.push(st+' stories')}
-  $('aiMsg').textContent=got.length?'Filled in: '+got.join(', ')+'. Check the Zillow link Claude gave.':'Could not find square feet or year built in that text. Type them into the Energy snapshot instead.';
-});
-
 function run(info){
   const q=qFrom(info);
   if(!info.name&&!info.addr){$('status').className='err';$('status').textContent='Enter a business name or a full address.';$('f_name').focus();return}
@@ -972,7 +929,6 @@ function run(info){
   showBase(q);
   if(info.name)$('addr').textContent=labelOf(info);
   render({},[],q);
-  aiSetup(info);
   $('sqft').textContent='Enter below';$('yr').textContent='Enter below';$('age').textContent='—';
   found={t:'Enter below',l:'Building sq ft'};
   const st=$('status');st.className='';st.textContent='Enter square feet and year built in the Energy snapshot. Use the record links to look them up.';
