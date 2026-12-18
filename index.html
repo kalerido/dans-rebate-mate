@@ -255,7 +255,7 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <ul id="recentList"></ul>
 </details>
 
-<footer>Square footage is measured automatically from the OpenStreetMap building outline when you search; check it on the map. Year built is entered by hand. Energy and incentive figures are estimates for a first conversation.</footer>
+<footer>Square footage is measured automatically when you search, from Google Maps' building outline (OpenStreetMap if Google has none); check it on the map. Year built is entered by hand. Energy and incentive figures are estimates for a first conversation.</footer>
 </div></main>
 
 </div>
@@ -374,7 +374,7 @@ $('fpUse').addEventListener('click',()=>{const t=fpCalc();if(!t)return;$('esq').
 // Automatic footprint: geocode the address (OpenStreetMap Nominatim), load building outlines
 // near it (OpenStreetMap Overpass), select the one at the address and measure it.
 // "Trace it myself" lets the user tap the roof corners on the satellite photo instead.
-const FP={gen:0,autoSet:0,fit:null,q:'',map:null,layer:null,bldgs:[],sel:new Set(),trace:null,tracing:false,pt:null};
+const FP={gen:0,src:'osm',last:null,gNote:'',autoSet:0,fit:null,q:'',map:null,layer:null,bldgs:[],sel:new Set(),trace:null,tracing:false,pt:null};
 const SQFT=10.7639;
 function ringArea(r){ // r: [[lat,lon],...], returns square meters (local flat projection, fine at building scale)
   if(r.length<3)return 0;const R=6378137,la0=r.reduce((a,p)=>a+p[0],0)/r.length*Math.PI/180,k=Math.cos(la0);
@@ -495,12 +495,12 @@ function fpApply(){
   }else{
     const s=FP.bldgs.filter(b=>FP.sel.has(b.id));ft=s.reduce((a,b)=>a+b.area,0)*SQFT;
     const lv=s.length===1&&s[0].levels;if(lv)$('fs').value=lv;
-    msg=s.length?`Outline${s.length>1?'s':''} selected (blue): ${Math.round(ft).toLocaleString()} sq ft footprint${lv?`, ${lv} floor${lv>1?'s':''} on record`:''}. Tap another outline to add it, or tap a blue one to remove it.`:'No outline selected. Tap the building on the map, or trace it yourself.';
+    msg=(FP.src==='google'?(FP.gNote||'')+'Outline from Google Maps. ':FP.gNote||'')+(s.length?`Outline${s.length>1?'s':''} selected (blue): ${Math.round(ft).toLocaleString()} sq ft footprint${lv?`, ${lv} floor${lv>1?'s':''} on record`:''}. Tap another outline to add it, or tap a blue one to remove it.`:'No outline selected. Tap the building on the map, or trace it yourself.');
   }
   $('fpMsg').textContent=msg;
   $('fa').value=ft?Math.round(ft):'';const t=fpCalc();
   if(!FP.tracing&&(!v('esq')||v('esq')===FP.autoSet)){
-    if(t){$('esq').value=t;FP.autoSet=t;$('sqft').textContent=t.toLocaleString();$('sqftL').textContent='Building sq ft (map outline'+(FP.hit===false?', check it':'')+')';found={t:$('sqft').textContent,l:$('sqftL').textContent};energy()}
+    if(t){$('esq').value=t;FP.autoSet=t;$('sqft').textContent=t.toLocaleString();$('sqftL').textContent='Building sq ft ('+(FP.src==='google'&&FP.sel.size===1&&FP.sel.has('g')?'Google building outline':'OpenStreetMap outline'+(FP.hit===false?', check it':''))+')';found={t:$('sqft').textContent,l:$('sqftL').textContent};energy()}
     else if(FP.autoSet){$('esq').value='';FP.autoSet=0;$('sqft').textContent='Enter below';$('sqftL').textContent='Building sq ft';energy()}}
 }
 function fpAddPt(ll){FP.trace.push(ll);$('fpUndo').hidden=false;fpDraw();fpApply()}
@@ -512,7 +512,8 @@ function fpPick(q){
   if(!pick){const n=FP.bldgs.slice().sort((a,b)=>edgeDist(pt,a)-edgeDist(pt,b))[0];if(n&&edgeDist(pt,n)<40)pick=n}
   FP.hit=hit.length>0;return pick||null;
 }
-async function fpAuto(loc){
+async function fpAuto(loc,gb){
+  FP.last=[loc,gb];FP.src='osm';
   const q=FP.q||$('addr').textContent;if(!q){$('fpMsg').textContent='Look up an address first.';return}
   const gen=++FP.gen,stale=()=>gen!==FP.gen;
   const b=$('fpAuto');b.disabled=true;$('fpMsg').textContent='Finding the address…';
@@ -521,13 +522,19 @@ async function fpAuto(loc){
     const g=loc||await geocode(q);if(stale())return;
     if(!g)throw new Error('Could not find that address on the map. Try the full street and city.');
     FP.pt=[g.lat,g.lon];FP.tracing=false;FP.trace=[];$('fpUndo').hidden=true;$('fpTrace').textContent='Trace it myself';
+    FP.sel.clear();let pick=null;
+    if(gb&&gb.outer&&gb.outer.length){
+      // Google's own building outline (the shape on Google Maps), from the Geocoding API.
+      const area=gb.outer.reduce((a,r)=>a+ringArea(r),0)-gb.inner.reduce((a,r)=>a+ringArea(r),0);
+      FP.bldgs=[{id:'g',outer:gb.outer,inner:gb.inner,area,levels:null,name:'',num:'',street:''}];pick=FP.bldgs[0];FP.hit=true;FP.src='google';
+    }else{
     $('fpMsg').textContent='Loading building outlines…';
     let bl=[];try{bl=await tileBldgs(g.lat,g.lon)}catch(e){}
     if(stale())return;FP.bldgs=bl;
-    FP.sel.clear();
-    let pick=fpPick(q);
+    pick=fpPick(q);
     if(!FP.bldgs.length||(pick&&pick.edge)){$('fpMsg').textContent='Loading building outlines (this one can take up to 20 seconds)…';
       try{const ob=toBldgs(await overpass(g.lat,g.lon));if(stale())return;FP.bldgs=ob;pick=fpPick(q)}catch(e){if(stale())return;if(!FP.bldgs.length)throw e}}
+    }
     if(pick)FP.sel.add(pick.id);
     fpApply();
     await lf;if(stale())return;
@@ -549,9 +556,9 @@ async function fpTraceToggle(){
     await fpEnsureMap(g.lat,g.lon);FP.pt=[g.lat,g.lon]}
   FP.tracing=true;FP.trace=[];$('fpTrace').textContent='Stop tracing';fpDraw();fpApply();
 }
-function fpReset(q){FP.gen++;FP.fit=null;FP.autoSet=0;$('fpAuto').disabled=false;FP.q=q;FP.bldgs=[];FP.sel.clear();FP.trace=[];FP.tracing=false;FP.pt=null;
+function fpReset(q){FP.gen++;FP.last=null;FP.gNote='';FP.fit=null;FP.autoSet=0;$('fpAuto').disabled=false;FP.q=q;FP.bldgs=[];FP.sel.clear();FP.trace=[];FP.tracing=false;FP.pt=null;
   if(FP.layer)FP.layer.clearLayers();$('fpMap').hidden=true;$('fpMsg').textContent='';$('fpUndo').hidden=true;$('fpTrace').textContent='Trace it myself'}
-$('fpAuto').addEventListener('click',()=>fpAuto());
+$('fpAuto').addEventListener('click',()=>fpAuto(...(FP.last||[])));
 $('fpTrace').addEventListener('click',fpTraceToggle);
 $('fpUndo').addEventListener('click',()=>{FP.trace.pop();if(!FP.trace.length)$('fpUndo').hidden=true;fpDraw();fpApply()});
 function fpShow(){if(!FP.map||!$('fp').open||!$('fpMap').offsetWidth)return;FP.map.invalidateSize();if(FP.fit){FP.map.fitBounds(FP.fit,{maxZoom:20});FP.fit=null}}
@@ -977,12 +984,11 @@ function run(info){
   rec.unshift({q,info,label:labelOf(info),t:Date.now()});saveRecent(rec);drawRecent();
   $('out').scrollIntoView({behavior:'smooth',block:'start'});
   $('sqftL').textContent='Building sq ft (measuring from map…)';found.l=$('sqftL').textContent;
-  const byAddr=/^\s*\d+\s+\S/.test(info.addr||'');
-  if(byAddr)fpAuto();
-  gLookup(info.name?[info.name,mi(info.addr||info.city)].filter(Boolean).join(' '):q,st).then(p=>{
-    if(byAddr||cur!==info)return;
-    if(p&&p.location){if(p.formattedAddress)FP.q=p.formattedAddress;fpAuto({lat:p.location.latitude,lon:p.location.longitude})}
-    else fpAuto();
+  gLookup(info.name?[info.name,mi(info.addr||info.city)].filter(Boolean).join(' '):q,st).then(r=>{
+    if(cur!==info)return;r=r||{};
+    if(info.name&&r.p&&r.p.formattedAddress)FP.q=r.p.formattedAddress;
+    FP.gNote=r.gErr?'Google outline unavailable ('+r.gErr+'), using OpenStreetMap. ':'';
+    fpAuto(r.loc?{lat:r.loc.latitude,lon:r.loc.longitude}:null,r.gb);
   });
 }
 const GS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -995,6 +1001,24 @@ function keyTools(sh,cp,msg){
     msg.textContent='Copied.';setTimeout(()=>msg.textContent='',2500)};
 }
 keyTools($('showkey'),$('copykey'),$('keymsg'));
+// Google building outline via Geocoding API v4 SearchDestinations. Counts as one lookup toward the daily cap.
+async function gBldg(key,body){
+  const day=new Date().toLocaleDateString('en-CA'),used=GS.get('gday')===day?+GS.get('gused')||0:0;
+  if(used>=40)return{err:'daily limit reached'};GS.set('gday',day);GS.set('gused',used+1);
+  try{
+    const r=await fetch('https://geocode.googleapis.com/v4/geocode/destinations',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'destinations.primary,destinations.containingPlaces'},body:JSON.stringify(body)});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)return{err:/not been used|disabled|not authorized|blocked|PERMISSION/i.test((j.error&&(j.error.message+' '+j.error.status))||'')?'turn on Geocoding API for the key':'error '+r.status};
+    for(const d of j.destinations||[])for(const pv of [d.primary,...(d.containingPlaces||[])]){
+      if(!pv||pv.structureType!=='BUILDING'||!pv.displayPolygon)continue;
+      const gj=pv.displayPolygon,polys=gj.type==='MultiPolygon'?gj.coordinates:gj.type==='Polygon'?[gj.coordinates]:[];
+      const ll=r=>r.map(c=>[c[1],c[0]]),outer=[],inner=[];
+      for(const pg of polys){if(!pg[0])continue;outer.push(ll(pg[0]));for(const h of pg.slice(1))inner.push(ll(h))}
+      if(outer.length)return{gb:{outer,inner}};
+    }
+    return{err:'no outline on file'};
+  }catch(e){return{err:'could not reach Google'}}
+}
 async function gLookup(q,st){
   $('gInfo').innerHTML='';
   const key=GS.get('gkey');
@@ -1004,7 +1028,7 @@ async function gLookup(q,st){
   GS.set('gday',day);GS.set('gused',used+1);
   $('bizMeta').textContent='Searching Google Maps…';
   try{
-    const FM='places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.regularOpeningHours.weekdayDescriptions,places.regularOpeningHours.periods,places.rating,places.userRatingCount,places.googleMapsUri,places.businessStatus,places.primaryTypeDisplayName,places.location';
+    const FM='places.id,places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.regularOpeningHours.weekdayDescriptions,places.regularOpeningHours.periods,places.rating,places.userRatingCount,places.googleMapsUri,places.businessStatus,places.primaryTypeDisplayName,places.location';
     const gp=async(path,body)=>{const r=await fetch('https://places.googleapis.com/v1/places:'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':FM},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);return j.places||[]};
     const bump=()=>{const u=GS.get('gday')===day?+GS.get('gused')||0:0;GS.set('gused',u+1)};
     const live=a=>a.filter(x=>x.businessStatus);
@@ -1023,7 +1047,10 @@ async function gLookup(q,st){
       if(loc){bump();add(live(await gp('searchNearby',{locationRestriction:{circle:{center:loc,radius:80}},maxResultCount:20,rankPreference:'DISTANCE'})))}
       if(all.length)ps=all;
     }
-    if(!ps.length){$('bizMeta').textContent=hits.length?'Google found the address, but no business listed there.':'No Google Maps listing found.';return}
+    const done=async p=>{const loc=(p||hits[0]||{}).location,pid=(p||hits[0]||{}).id;
+      const g=pid?await gBldg(key,{place:'places/'+pid}):isAddr?await gBldg(key,{addressQuery:{addressQuery:q}}):{};
+      return{p,loc,gb:g.gb,gErr:g.err}};
+    if(!ps.length){$('bizMeta').textContent=hits.length?'Google found the address, but no business listed there.':'No Google Maps listing found.';return done(null)}
     const base=$('biz').innerHTML;
     const show=i=>{
       const p=ps[i];
@@ -1039,7 +1066,7 @@ async function gLookup(q,st){
       setHours(p.regularOpeningHours);
       if(p.formattedAddress)$('gmMeasure').href='https://earth.google.com/web/search/'+enc(p.formattedAddress)+'/';
     };
-    show(0);return ps[0];
+    show(0);return done(ps[0]);
   }catch(e){$('bizMeta').textContent='Google lookup failed: '+e.message}
 }
 
