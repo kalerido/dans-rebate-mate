@@ -373,6 +373,13 @@ function ringArea(r){ // r: [[lat,lon],...], returns square meters (local flat p
 }
 function inRing(pt,r){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];
   if((a[0]>pt[0])!==(b[0]>pt[0])&&pt[1]<(b[1]-a[1])*(pt[0]-a[0])/(b[0]-a[0])+a[1])c=!c}return c}
+function edgeDist(pt,b){ // meters from point to nearest outline edge
+  const k=Math.cos(pt[0]*Math.PI/180),m=111320;let best=1e9;
+  for(const r of b.outer)for(let i=0;i<r.length;i++){const a=r[i],c=r[(i+1)%r.length];
+    const ax=(a[1]-pt[1])*k*m,ay=(a[0]-pt[0])*m,cx=(c[1]-pt[1])*k*m,cy=(c[0]-pt[0])*m,dx=cx-ax,dy=cy-ay,L2=dx*dx+dy*dy;
+    let t=L2?-(ax*dx+ay*dy)/L2:0;t=Math.max(0,Math.min(1,t));best=Math.min(best,Math.hypot(ax+t*dx,ay+t*dy))}
+  return best;
+}
 function loadLeaflet(){
   if(window.L)return Promise.resolve();
   return new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
@@ -412,7 +419,7 @@ function toBldgs(els){
     outer=outer.filter(r=>r.length>2);if(!outer.length)continue;
     const area=outer.reduce((a,r)=>a+ringArea(r),0)-inner.reduce((a,r)=>a+ringArea(r),0);
     const t=e.tags||{},lv=parseInt(t['building:levels'],10);
-    out.push({id:e.type+e.id,outer,inner,area,levels:lv>0?lv:null,name:t.name||'',num:t['addr:housenumber']||''});
+    out.push({id:e.type+e.id,outer,inner,area,levels:lv>0?lv:null,name:t.name||'',num:t['addr:housenumber']||'',street:t['addr:street']||''});
   }
   return out;
 }
@@ -453,12 +460,12 @@ async function fpAuto(){
     if(!FP.bldgs.length){fpDraw();$('fpMsg').textContent='No building outlines on file here. Tap "Trace it myself" and tap each corner of the roof.';return}
     const pt=FP.pt,hit=FP.bldgs.filter(b=>b.outer.some(r=>inRing(pt,r)));
     let pick=hit.sort((a,b)=>a.area-b.area)[0];
-    if(!pick){const num=(q.match(/^\s*(\d+)/)||[])[1];pick=num&&FP.bldgs.find(b=>b.num===num);}
-    if(!pick){const d=b=>{const r=b.outer[0],c=[r.reduce((a,p)=>a+p[0],0)/r.length,r.reduce((a,p)=>a+p[1],0)/r.length];return Math.hypot(c[0]-pt[0],(c[1]-pt[1])*Math.cos(pt[0]*Math.PI/180))};
-      const n=FP.bldgs.slice().sort((a,b)=>d(a)-d(b))[0];if(d(n)*111000<60)pick=n}
+    if(!pick){const num=(q.match(/^\s*(\d+)/)||[])[1],ql=q.toLowerCase();
+      pick=num&&FP.bldgs.find(b=>b.num===num&&b.street&&ql.includes(b.street.toLowerCase().split(' ')[0]))}
+    if(!pick){const n=FP.bldgs.slice().sort((a,b)=>edgeDist(pt,a)-edgeDist(pt,b))[0];if(edgeDist(pt,n)<40)pick=n}
     if(pick){FP.sel.add(pick.id);const bb=L.latLngBounds(pick.outer[0]);FP.map.fitBounds(bb.pad(.8),{maxZoom:20})}
     fpDraw();fpApply();
-    if(pick&&!hit.length)$('fpMsg').textContent='Picked the closest outline to the address pin (red dot). Check it is the right building. '+$('fpMsg').textContent;
+    if(pick&&!hit.length)$('fpMsg').textContent='The address pin (red dot) is not on a building, so this is the closest outline. Check it is the right one, and tap the correct building if not. '+$('fpMsg').textContent;
   }catch(e){$('fpMsg').textContent=e.message||'Something went wrong. Try again.'}
   finally{b.disabled=false}
 }
