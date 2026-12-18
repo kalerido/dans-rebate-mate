@@ -798,7 +798,8 @@ function lighting(){
 function equipCalc(ec,gc,basis){
   const SG=GROUPS.filter(g=>!g.noscore),answered=SG.filter(g=>rowsOf(g.k).length).length;
   renderQM();
-  if(!answered){$('eqOut').innerHTML='';return}
+  const xo=[];for(const [gk,LIST] of [['refr',REFR],['misc',MISC],...EXTRA])for(const r of rowsOf(gk)){const R=LIST.find(x=>x[0]===r.t);if(!R)continue;const q=+r.q,[code,name,amt]=R[3][0];xo.push({n:R[1],d:`${q} ${+q===1&&SING[R[2]]?SING[R[2]]:R[2]} · ${code} ${name}${R[3].length>1?' (+'+(R[3].length-1)+' more option'+(R[3].length>2?'s':'')+' in Qualified measures)':''}`,inc:amt*q})}
+  if(!answered&&!xo.length){$('eqOut').innerHTML='';return}
   const re=v('re'),o=ops(),L=lighting(),l$=L.kwh*re;
   const lFrac=ec?Math.min(.6,l$/ec):0;
   const ePct=1-o.reduce((p,x)=>p*(1-x.e),1)*(1-lFrac),gPct=1-o.reduce((p,x)=>p*(1-x.g),1);
@@ -809,8 +810,8 @@ function equipCalc(ec,gc,basis){
   if(L.kwh)o.push({n:'LED lighting retrofit',d:`${L.parts.join(', ')}: saves about ${Math.round(L.kwh).toLocaleString()} kWh a year at ${Math.round(L.hrs/52)} hrs/week`,$:l$,e:lFrac,g:0,p:money(l$)});
   const sav=basis?ec*ePct+gc*gPct:l$;
   o.sort((a,b)=>(b.$||0)-(a.$||0)||b.g+b.e-a.g-a.e);
-  $('eqOut').innerHTML=`<div class="score"><b>${basis?score:'–'}</b><div><strong>${basis?grade:'Add square feet for a score'}</strong><span>${answered} of ${SG.length} items checked${basis?` · up to about ${money(sav)}/yr savings, based on ${esc(basis)}`:L.kwh?` · lighting alone saves about ${money(l$)}/yr; enter square feet to price the rest`:' · enter square feet to price savings'}</span></div></div>
-  ${o.length?`<h3 class="sub">Top opportunities</h3><div class="ops">${o.map(x=>`<div class="op"><strong>${esc(x.n)}</strong><span>${esc(x.d)}</span><b>${basis||x.n==='LED lighting retrofit'?money(x.$):x.p}</b></div>`).join('')}</div>`:'<p class="verdict">No major equipment upgrades flagged.</p>'}
+  $('eqOut').innerHTML=`<div class="score"><b>${basis&&answered?score:'–'}</b><div><strong>${!answered?'Check heating, cooling, lighting or windows for a score':basis?grade:'Add square feet for a score'}</strong><span>${answered} of ${SG.length} items checked${basis?` · up to about ${money(sav)}/yr savings, based on ${esc(basis)}`:L.kwh?` · lighting alone saves about ${money(l$)}/yr; enter square feet to price the rest`:' · enter square feet to price savings'}</span></div></div>
+  ${o.length||xo.length?`<h3 class="sub">All opportunities</h3><div class="ops">${o.map(x=>`<div class="op"><strong>${esc(x.n)}</strong><span>${esc(x.d)}</span><b>${basis||x.n==='LED lighting retrofit'?money(x.$):x.p}</b></div>`).join('')}${xo.map(x=>`<div class="op"><strong>${esc(x.n)}</strong><span>${esc(x.d)}</span><b>${money(x.inc)} rebate</b></div>`).join('')}</div>`:'<p class="verdict">No major equipment upgrades flagged.</p>'}
   <p class="hint">Rule-of-thumb estimates for a first conversation, not an audit. Lighting uses typical fixture watts including ballast. Savings overlap, so the total is less than the sum of the lines.</p>`;
 }
 blankEq();renderEq();
