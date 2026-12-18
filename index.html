@@ -133,9 +133,9 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <div class="grid2">
 <div><label for="re">Electric $/kWh</label><input id="re" type="number" inputmode="decimal" min="0" step="0.001"></div>
 <div><label for="rg">Gas $/Mcf</label><input id="rg" type="number" inputmode="decimal" min="0" step="0.01"></div>
-<div><label for="lh">Lighting hours per year</label><input id="lh" type="number" inputmode="numeric" min="0" step="100"></div>
+<div><label for="lh">Lighting hours per week</label><select id="lh"></select></div>
 </div>
-<p class="hint">Lighting hours: about 3,500 for a business open 10 to 12 hours a day, 6 days a week; 8,760 if lights never go off.</p>
+<p class="hint">Hours the lights are on each week. Consumers Energy groups interior LED projects by weekly hours: LT500 under 40, LT501 40 to 70, LT502 71 to 140, LT503 over 140.</p>
 </details>
 
 <p id="status" role="status" aria-live="polite"></p>
@@ -287,15 +287,21 @@ const TYPES=[
 ];
 const T=k=>TYPES.find(t=>t[0]===k)||TYPES[0];
 const RK='bl-rates-v1';
-let rates={e:0.15,g:9.63,h:3500};try{Object.assign(rates,JSON.parse(localStorage.getItem(RK)||'{}'))}catch(e){}
+let rates={e:0.15,g:9.63,w:60};try{Object.assign(rates,JSON.parse(localStorage.getItem(RK)||'{}'))}catch(e){}
+if(!rates.w&&rates.h)rates.w=rates.h/52; // older saves were hours per year
+// weekly lighting hours; the code shows the Consumers Energy LT band
+const WEEK_OPTS=[[20,'20 hrs (e.g. church, part-time)'],[30,'30 hrs'],[35,'35 hrs'],[40,'40 hrs (5 days × 8)'],[45,'45 hrs (5 days × 9)'],[50,'50 hrs (5 days × 10)'],[55,'55 hrs'],[60,'60 hrs (6 days × 10)'],[66,'66 hrs (6 days × 11)'],[70,'70 hrs (7 days × 10)'],[72,'72 hrs (6 days × 12)'],[84,'84 hrs (7 days × 12)'],[98,'98 hrs (7 days × 14)'],[112,'112 hrs (7 days × 16)'],[126,'126 hrs (7 days × 18)'],[140,'140 hrs (7 days × 20)'],[168,'168 hrs (24/7)']];
+const band=w=>w<40?'LT500':w<=70?'LT501':w<=140?'LT502':'LT503';
+$('lh').innerHTML=WEEK_OPTS.map(([w,t])=>`<option value="${w}">${t} · ${band(w)}</option>`).join('');
+rates.w=WEEK_OPTS.reduce((b,o)=>Math.abs(o[0]-rates.w)<Math.abs(b-rates.w)?o[0]:b,60);
 if(rates.g&&rates.g<3)rates.g=+(rates.g*10.37).toFixed(2); // older saves were $/therm
 $('btype').innerHTML=TYPES.map(t=>`<option value="${t[0]}">${esc(t[1])}</option>`).join('');
-$('re').value=rates.e;$('rg').value=rates.g;$('lh').value=rates.h;
+$('re').value=rates.e;$('rg').value=rates.g;$('lh').value=rates.w;
 const money=n=>'$'+Math.round(n).toLocaleString();
 const v=id=>{const n=parseFloat($(id).value);return isFinite(n)&&n>=0?n:0};
 function energy(){
   const t=T($('btype').value),sq=v('esq'),re=v('re'),rg=v('rg');
-  try{localStorage.setItem(RK,JSON.stringify({e:re,g:rg,h:v('lh')||3500}))}catch(e){}
+  try{localStorage.setItem(RK,JSON.stringify({e:re,g:rg,w:v('lh')||60}))}catch(e){}
   if(!sq){$('expStats').innerHTML='<p class="hint" style="grid-column:1/-1">Enter square feet to see expected use.</p>';$('cmp').innerHTML='';equipCalc(0,0,'');return}
   const kbtu=t[2]*sq,h=sel('heat');
   let kwh=kbtu*t[3]/3.412,th=kbtu*(1-t[3])/1037;
@@ -317,6 +323,7 @@ function energy(){
    <p class="hint">Their bills: about ${money(acost)} a year at these rates. EUI is thousand Btu per square foot per year.</p>`;
 }
 for(const id of['btype','esq','re','rg','lh','bk','bt'])$(id).addEventListener('input',energy);
+$('lh').addEventListener('change',energy);
 function fpCalc(){
   const a=v('fa')||v('fl')*v('fw'),f=Math.max(1,Math.round(v('fs'))||1),t=Math.round(a*f);
   $('fpOut').textContent=a?`${Math.round(a).toLocaleString()} sq ft footprint × ${f} floor${f>1?'s':''} = ${t.toLocaleString()} sq ft`:'';
@@ -381,7 +388,7 @@ const REFR=[
 ];
 const QM_LINK='https://www.clearesult.com/partner-hub/program-resources/consumers-energy-business/Incentive-Application';
 function qualified(){
-  const out=[],sq=v('esq'),hrs=v('lh')||3500,wk=hrs/52,fl=Math.max(1,Math.round(v('fs'))||1);
+  const out=[],sq=v('esq'),wk=v('lh')||60,hrs=wk*52,fl=Math.max(1,Math.round(v('fs'))||1);
   const add=(code,name,action,qty,unit,rate,est,note)=>out.push({code,name,action,qty,unit,rate,est,note});
   const lt=wk<40?'LT500':wk<=70?'LT501':wk<=140?'LT502':'LT503';
   let ledW=0,kwhAll=0;
@@ -389,7 +396,7 @@ function qualified(){
     const L=LIGHTS.find(x=>x[0]===r.t);if(!L||L[0]==='led')continue;
     const q=+r.q,kwh=q*(L[2]-L[3])*hrs/1000;ledW+=q*L[3];kwhAll+=kwh;
     const code=L[5]?'LT504':lt,name=L[5]?'Exterior LED':`Interior LED (${lt==='LT500'?'under 40':lt==='LT501'?'40 to 70':lt==='LT502'?'71 to 140':'over 140'} hrs/week)`;
-    add(code,name,`${q} ${L[1]} → ${L[4]}`,q,'fixtures','$0.08 per kWh saved',kwh*0.08,`${Math.round(kwh).toLocaleString()} kWh/yr saved (${L[2]} W → ${L[3]} W at ${hrs.toLocaleString()} hrs).${L[6]?'':' No program default wattage for this fixture: photograph the nameplate.'} Pre-notification required.`);
+    add(code,name,`${q} ${L[1]} → ${L[4]}`,q,'fixtures','$0.08 per kWh saved',kwh*0.08,`${Math.round(kwh).toLocaleString()} kWh/yr saved (${L[2]} W → ${L[3]} W at ${wk} hrs/week = ${hrs.toLocaleString()} hrs/yr).${L[6]?'':' No program default wattage for this fixture: photograph the nameplate.'} Pre-notification required.`);
   }
   if(ledW)add('LC102','Interior Lighting Occupancy Sensors per Watt','Add occupancy sensors to the new LED fixtures',Math.round(ledW),'watts controlled','$0.08 per watt',ledW*0.08,'Optional add-on; only for spaces that are not always occupied.');
   const rate=(lo,hi)=>lo===hi?`$${lo.toFixed(2)}`:`$${lo.toFixed(2)}–$${hi.toFixed(2)}`;
@@ -508,7 +515,7 @@ function ops(){
   return Object.values(o);
 }
 function lighting(){
-  const hrs=v('lh')||3500,parts=[];let kwh=0;
+  const hrs=(v('lh')||60)*52,parts=[];let kwh=0;
   for(const r of rowsOf('light')){const L=LIGHTS.find(x=>x[0]===r.t);if(!L||L[2]<=L[3])continue;const k=(+r.q)*(L[2]-L[3])*hrs/1000;kwh+=k;parts.push(`${+r.q} ${L[1]}`)}
   return {kwh,parts,hrs};
 }
@@ -523,7 +530,7 @@ function equipCalc(ec,gc,basis){
   const score=Math.max(0,Math.min(100,Math.round(100-tot*200)));
   const grade=score>=80?'Efficient':score>=60?'Average':score>=40?'Below average':'Inefficient';
   o.forEach(x=>{x.$=ec*x.e+gc*x.g;x.p=Math.round((x.e+x.g)*100)+'%'});
-  if(L.kwh)o.push({n:'LED lighting retrofit',d:`${L.parts.join(', ')}: saves about ${Math.round(L.kwh).toLocaleString()} kWh a year at ${L.hrs.toLocaleString()} hours`,$:l$,e:lFrac,g:0,p:money(l$)});
+  if(L.kwh)o.push({n:'LED lighting retrofit',d:`${L.parts.join(', ')}: saves about ${Math.round(L.kwh).toLocaleString()} kWh a year at ${Math.round(L.hrs/52)} hrs/week`,$:l$,e:lFrac,g:0,p:money(l$)});
   const sav=basis?ec*ePct+gc*gPct:l$;
   o.sort((a,b)=>(b.$||0)-(a.$||0)||b.g+b.e-a.g-a.e);
   $('eqOut').innerHTML=`<div class="score"><b>${basis?score:'–'}</b><div><strong>${basis?grade:'Add square feet for a score'}</strong><span>${answered} of ${SG.length} items checked${basis?` · up to about ${money(sav)}/yr savings, based on ${esc(basis)}`:L.kwh?` · lighting alone saves about ${money(l$)}/yr; enter square feet to price the rest`:' · enter square feet to price savings'}</span></div></div>
