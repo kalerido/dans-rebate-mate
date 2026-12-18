@@ -582,20 +582,20 @@ const LIGHTS=[
  ['led','LED (already upgraded)',30,30,'',0,1]
 ];
 const GROUPS=[
+ {k:'ctl',l:'Thermostat and controls',single:true,opts:[['bms','Smart or building controls'],['prog','Programmable, in use'],['manual','Manual, same temp all day']]},
  {k:'heat',l:'Heating',age:true,u:'Qty',sz:'MBH',opts:[['furnace80','Gas furnace, standard (80%)'],['furnace95','Gas furnace, high-efficiency (90%+)'],['rtu','Rooftop unit (RTU)'],['boiler','Boiler, standard'],['boilercond','Boiler, condensing'],['unitheater','Gas unit heater (hanging)'],['radiant','Infrared tube heater'],['elec','Electric baseboard or resistance'],['heatpump','Heat pump']]},
  {k:'cool',l:'Cooling',age:true,u:'Qty',sz:'Tons',opts:[['rtu','Rooftop unit'],['split','Split AC (outdoor condenser)'],['window','Window or wall unit'],['ptac','PTAC (through-wall)'],['hp','Heat pump']]},
  {k:'light',l:'Lighting fixtures',u:'Qty',opts:LIGHTS.map(x=>[x[0],x[1]])},
  {k:'lctl',l:'Lighting controls',u:'Qty',noscore:true,opts:[]},
- {k:'win',l:'Windows',u:'Qty',opts:[['low','Newer double-pane'],['dbl','Older double-pane'],['single','Single-pane']]},
- {k:'refr',l:'Refrigeration',u:'Qty',noscore:true,opts:[]},
  {k:'dhw',l:'Water heating',u:'Qty',noscore:true,opts:[]},
  {k:'vfd',l:'Motors, ECMs and VFDs',u:'Qty',noscore:true,opts:[]},
- {k:'kit',l:'Kitchen and laundry',u:'Qty',noscore:true,opts:[]},
- {k:'misc',l:'Misc. electric',u:'Qty',noscore:true,opts:[]},
- {k:'pipe',l:'Pipe and duct insulation',u:'Qty',noscore:true,opts:[]},
  {k:'tune',l:'Tune-ups and steam traps',u:'Qty',noscore:true,opts:[]},
- {k:'ctl',l:'Thermostat and controls',single:true,opts:[['bms','Smart or building controls'],['prog','Programmable, in use'],['manual','Manual, same temp all day']]},
- {k:'ins',l:'Insulation and drafts',single:true,opts:[['good','Good'],['avg','Average'],['poor','Poor or drafty']]}
+ {k:'pipe',l:'Pipe and duct insulation',u:'Qty',noscore:true,opts:[]},
+ {k:'refr',l:'Refrigeration',u:'Qty',noscore:true,opts:[]},
+ {k:'kit',l:'Kitchen and laundry',u:'Qty',noscore:true,opts:[]},
+ {k:'win',l:'Windows',u:'Qty',opts:[['low','Newer double-pane'],['dbl','Older double-pane'],['single','Single-pane']]},
+ {k:'ins',l:'Insulation and drafts',single:true,opts:[['good','Good'],['avg','Average'],['poor','Poor or drafty']]},
+ {k:'misc',l:'Misc. electric',u:'Qty',noscore:true,opts:[]}
 ];
 // Refrigeration items: [key, label, unit, measures: [code, exact measure name, $ per unit]]
 // Codes and amounts: Consumers Energy 2027 Business Energy Efficiency Incentive Application.
