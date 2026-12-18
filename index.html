@@ -146,13 +146,13 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <p id="status" role="status" aria-live="polite"></p>
 
 <div id="out" class="hide">
-<h2 class="addr" id="addr"></h2>
-<p class="meta" id="meta"></p>
-<div class="stats">
-<div class="stat key"><b id="sqft">…</b><span id="sqftL">Building sq ft</span></div>
-<div class="stat"><b id="yr">…</b><span>Year built</span></div>
-<div class="stat"><b id="age">…</b><span>Building age</span></div>
-</div>
+<details class="card fold" id="bizSec" open>
+<summary id="bizName">Business at this address</summary>
+<p class="meta" id="bizMeta"></p>
+<dl id="gInfo" style="margin-top:10px"></dl>
+<div class="links" id="biz" style="margin-top:10px"></div>
+</details>
+
 
 <details class="card fold" id="energy">
 <summary>Energy snapshot</summary>
@@ -192,6 +192,16 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <p class="hint">Medians: Energy Star Portfolio Manager U.S. national median site EUI (Aug 2024). Electric/gas split per type is a rough estimate. Default rates are all-in averages, not a specific tariff: about 15¢/kWh (EIA Michigan commercial average, raised for the 2026 Consumers increase) and $9.63/Mcf (EIA Michigan commercial gas, 2025). 1 Mcf is taken as 1,037 thousand Btu..</p>
 </details>
 
+<div id="ovBlock">
+<h2 class="addr" id="addr"></h2>
+<p class="meta" id="meta"></p>
+<div class="stats">
+<div class="stat key"><b id="sqft">…</b><span id="sqftL">Building sq ft</span></div>
+<div class="stat"><b id="yr">…</b><span>Year built</span></div>
+<div class="stat"><b id="age">…</b><span>Building age</span></div>
+</div>
+</div>
+
 <details class="card fold" id="equip">
 <summary>Equipment walk-through</summary>
 <p class="meta">Tap what you see on site. The score and savings update as you go.</p>
@@ -227,12 +237,6 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <div class="links" id="maps"></div>
 </details>
 
-<details class="card fold" id="bizSec">
-<summary id="bizName">Business at this address</summary>
-<p class="meta" id="bizMeta"></p>
-<dl id="gInfo" style="margin-top:10px"></dl>
-<div class="links" id="biz" style="margin-top:10px"></div>
-</details>
 
 <details class="card hide fold" id="detSec">
 <summary>Building details</summary>
