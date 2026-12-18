@@ -366,8 +366,8 @@ const LIGHTS=[
  ['t12_2','T12, 2-lamp 4 ft',85,30,'TLEDs (2 × 15 W)',0,1],['t12_3','T12, 3-lamp 4 ft',130,45,'TLEDs (3 × 15 W)',0,1],['t12_4','T12, 4-lamp 4 ft',170,60,'TLEDs (4 × 15 W)',0,1],
  ['t12_8ft','T12, 2-lamp 8 ft',158,72,'8 ft LED lamps (2 × 36 W)',0,0],
  ['t5ho_4','T5HO high-bay, 4-lamp',243,110,'LED high-bay (110 W)',0,1],['t5ho_6','T5HO high-bay, 6-lamp',351,150,'LED high-bay (150 W)',0,0],
- ['mh400','Metal halide 400 W high-bay',458,150,'LED high-bay (150 W)',0,0],['mh250','Metal halide 250 W',288,100,'LED fixture (100 W)',0,0],
- ['mh175x','Metal halide 175 W wall pack or pole (exterior)',210,60,'LED wall pack (60 W)',1,0],['mh400x','Metal halide 400 W pole light (exterior)',458,150,'LED area light (150 W)',1,0],
+ ['mh400','Metal halide 400 W high-bay',458,150,'LED high-bay (150 W)',0,1,230],['mh250','Metal halide 250 W',288,100,'LED fixture (100 W)',0,1,182],
+ ['mh175x','Metal halide 175 W wall pack or pole (exterior)',210,60,'LED wall pack (60 W)',1,1,158],['mh400x','Metal halide 400 W pole light (exterior)',458,150,'LED area light (150 W)',1,1,230],
  ['inc','Incandescent or halogen bulb',65,9,'LED lamp (9 W)',0,1],['cfl','CFL bulb or pin-based',30,12,'LED lamp (12 W)',0,0],
  ['led','LED (already upgraded)',30,30,'',0,1]
 ];
@@ -375,9 +375,15 @@ const GROUPS=[
  {k:'heat',l:'Heating',age:true,u:'Qty',sz:'MBH',opts:[['furnace80','Gas furnace, standard (80%)'],['furnace95','Gas furnace, high-efficiency (90%+)'],['rtu','Rooftop unit (RTU)'],['boiler','Boiler, standard'],['boilercond','Boiler, condensing'],['unitheater','Gas unit heater (hanging)'],['radiant','Infrared tube heater'],['elec','Electric baseboard or resistance'],['heatpump','Heat pump']]},
  {k:'cool',l:'Cooling',age:true,u:'Qty',sz:'Tons',opts:[['rtu','Rooftop unit'],['split','Split AC (outdoor condenser)'],['window','Window or wall unit'],['ptac','PTAC (through-wall)'],['hp','Heat pump']]},
  {k:'light',l:'Lighting fixtures',u:'Qty',opts:LIGHTS.map(x=>[x[0],x[1]])},
+ {k:'lctl',l:'Lighting controls',u:'Qty',noscore:true,opts:[]},
  {k:'win',l:'Windows',u:'Qty',opts:[['low','Newer double-pane'],['dbl','Older double-pane'],['single','Single-pane']]},
  {k:'refr',l:'Refrigeration',u:'Qty',noscore:true,opts:[]},
+ {k:'dhw',l:'Water heating',u:'Qty',noscore:true,opts:[]},
+ {k:'vfd',l:'Motors, ECMs and VFDs',u:'Qty',noscore:true,opts:[]},
+ {k:'kit',l:'Kitchen and laundry',u:'Qty',noscore:true,opts:[]},
  {k:'misc',l:'Misc. electric',u:'Qty',noscore:true,opts:[]},
+ {k:'pipe',l:'Pipe and duct insulation',u:'Qty',noscore:true,opts:[]},
+ {k:'tune',l:'Tune-ups and steam traps',u:'Qty',noscore:true,opts:[]},
  {k:'ctl',l:'Thermostat and controls',single:true,opts:[['bms','Smart or building controls'],['prog','Programmable, in use'],['manual','Manual, same temp all day']]},
  {k:'ins',l:'Insulation and drafts',single:true,opts:[['good','Good'],['avg','Average'],['poor','Poor or drafty']]}
 ];
@@ -410,11 +416,11 @@ function qualified(){
   let ledW=0,kwhAll=0;
   for(const r of rowsOf('light')){
     const L=LIGHTS.find(x=>x[0]===r.t);if(!L||L[0]==='led')continue;
-    const q=+r.q,kwh=q*(L[2]-L[3])*hrs/1000;ledW+=q*L[3];kwhAll+=kwh;
+    const q=+r.q,kwh=q*(L[2]-L[3])*hrs/1000,pw=L[7]||L[2],ikwh=q*Math.max(0,pw-L[3])*hrs/1000;ledW+=q*L[3];kwhAll+=kwh;
     const code=L[5]?'LT504':lt,name=L[5]?'Exterior LED':`Interior LED (${lt==='LT500'?'under 40':lt==='LT501'?'40 to 70':lt==='LT502'?'71 to 140':'over 140'} hrs/week)`;
-    add(code,name,`${q} ${L[1]} → ${L[4]}`,q,'fixtures','$0.08 per kWh saved',kwh*0.08,`${Math.round(kwh).toLocaleString()} kWh/yr saved (${L[2]} W → ${L[3]} W at ${wk} hrs/week = ${hrs.toLocaleString()} hrs/yr).${L[6]?'':' No program default wattage for this fixture: photograph the nameplate.'} Pre-notification required.`);
+    add(code,name,`${q} ${L[1]} → ${L[4]}`,q,'fixtures','$0.08 per kWh saved',ikwh*0.08,`${Math.round(ikwh).toLocaleString()} kWh/yr counted (${pw} W → ${L[3]} W at ${wk} hrs/week = ${hrs.toLocaleString()} hrs/yr).${L[7]?` Program default is ${pw} W for this fixture, below its real ${L[2]} W; photograph nameplates to claim the actual watts.`:''}${L[6]?'':' No program default wattage for this fixture: photograph the nameplate.'} Pre-notification required.`);
   }
-  if(ledW)add('LC102','Interior Lighting Occupancy Sensors per Watt','Add occupancy sensors to the new LED fixtures',Math.round(ledW),'watts controlled','$0.08 per watt',ledW*0.08,'Optional add-on; only for spaces that are not always occupied.');
+  if(ledW)add('LC102','Interior Lighting Occupancy Sensors per Watt','Add occupancy sensors to the new LED fixtures',Math.round(ledW),'watts controlled','$0.08 per watt',null,'Alternative to the per-room sensors in Lighting controls; only for spaces that are not always occupied.');
   const rate=(lo,hi)=>lo===hi?`$${lo.toFixed(2)}`:`$${lo.toFixed(2)}–$${hi.toFixed(2)}`;
   let units=0,gasUnits=0;
   for(const r of rowsOf('heat')){
@@ -422,8 +428,9 @@ function qualified(){
     const est=(lo,hi)=>mbh?(lo+hi)/2*mbh:null,sz=s?`${q} × ${(s*1000).toLocaleString()} BTU`:`${q} unit${q>1?'s':''}`;
     if(['furnace80','furnace95','rtu','unitheater'].includes(r.t)){gasUnits+=q;
       add(s>=300?'TU106b':'TU106a','Forced-Air Furnace, Unit Heater or Rooftop Unit (RTU) Tune-Up',`Tune up ${sz} (${label('heat',r.t)})`,q,'units',s>=300?'$125 each':'$100 each',old&&r.t!=='furnace95'?null:q*(s>=300?125:100),(old&&r.t!=='furnace95'?'Alternative if the unit is not replaced. ':'')+(s?'':'Assumes 40 to 299 MBH; $125 each if 300 MBH or more.'))}
-    if(r.t==='furnace80')add('HV315–HV318','Furnace, 92%+ AFUE (rate depends on size and AFUE)',`Replace ${sz} with 92%+ AFUE furnaces`,q,'MBH',rate(2,4)+' per MBH',est(2,4),mbh?'Midpoint shown; 95%+ AFUE earns the higher rate.':'Enter the MBH size to estimate.');
-    if(r.t==='rtu'&&old)add('HV312','Condensing Rooftop Heating Unit, 92%+ AFUE',`Replace heating section of ${sz}`,q,'MBH','$25 per MBH',mbh?25*mbh:null,'Confirm this amount on the current application before quoting.'+(mbh?'':' Enter the MBH size to estimate.'));
+    if(r.t==='furnace80'){const big=s>120,c95=big?['HV318',2.5]:['HV317',4],c92=big?['HV316',2]:['HV315',3.5];
+      add(c95[0],`High-Efficiency Furnace (${big?'> 120':'≤ 120'} MBH, at least 95% AFUE)`,`Replace ${sz} with 95%+ AFUE furnaces`,q,'MBH',`$${c95[1].toFixed(2)} per MBH`,mbh?c95[1]*mbh:null,(mbh?'':'Enter the size to estimate. ')+`92% to 94.9% AFUE pays ${c92[0]} $${c92[1].toFixed(2)}/MBH.`)}
+    if(r.t==='rtu'&&old)add('HV312','Condensing Rooftop Heating Unit, 92%+ AFUE',`Replace heating section of ${sz}`,q,'MBH','$25 per MBH',mbh?25*mbh:null,mbh?'':'Enter the size to estimate.');
     if(r.t==='boiler'){add('HV304','Hydronic Boiler, 90%+ efficiency',`Replace ${sz} with condensing boilers`,q,'MBH','$2.00 per MBH',mbh?2*mbh:null,'88% to 89.9% boilers qualify for HV303 at $1.50/MBH.');}
     if(r.t==='boiler'||r.t==='boilercond'){
       const tu=s>=1200?['TU101c',350]:s>=500?['TU101b',250]:['TU101a',150];
@@ -449,10 +456,14 @@ function qualified(){
   const n=sel('ins');
   if(n==='poor'||n==='avg'){const roof=sq?sq/fl:0;
     add('BE102a','Flat Roof Insulation, R-10 to R-18',roof?`Insulate about ${Math.round(roof).toLocaleString()} sq ft of roof`:'Insulate the roof',Math.round(roof),'sq ft','$0.16 per sq ft',roof?.16*roof:null,'Natural gas customers; pre-notification required.');
+    if(n==='poor')add('BE103','Attic Roof Insulation','Insulate the attic, if the building has one',0,'sq ft','$0.30 per sq ft',null,'Pre-notification required.');
     if(n==='poor')add('BE101','Wall Insulation','Insulate exterior walls',0,'sq ft','$0.60 per sq ft',null,'Measure wall area to estimate.');}
-  for(const [gk,LIST,cust] of [['refr',REFR,'Electric customers; pre-notification required.'],['misc',MISC,'Electric customers.']])for(const r of rowsOf(gk)){
+  for(const r of rowsOf('win'))if(r.t==='single'){const q=+r.q,a=q*15;
+    add('BE107a','High-Efficiency Windows (electric and gas customer)',`Replace ${q} single-pane window${q>1?'s':''} (about ${a.toLocaleString()} sq ft)`,a,'sq ft','$0.18 per sq ft',.18*a,'Assumes 15 sq ft per window; measure the glass. Gas-only customers $0.08, electric-only $0.10.');
+    add('BE105','High-Efficiency Window Film (electric customers)',`Or add film to about ${a.toLocaleString()} sq ft of glass`,a,'sq ft','$0.40 per sq ft',null,'Alternative to new windows.')}
+  for(const [gk,LIST,cust] of [['refr',REFR,'Electric customers; pre-notification required.'],['misc',MISC,'Electric customers.'],...EXTRA])for(const r of rowsOf(gk)){
     const R=LIST.find(x=>x[0]===r.t);if(!R)continue;const q=+r.q;
-    R[3].forEach(([code,name,amt],i)=>add(code,name,`${q} ${R[2]}: ${R[1].toLowerCase()}`,q,R[2],`$${amt.toFixed(amt%1?2:0)} per ${R[2].replace(/s$/,'').replace('linear ft','linear foot').replace('sq ft of doorway','sq ft')}`,i===0||R[3].length===1?amt*q:null,(i>0?'Alternative or add-on. ':'')+cust));
+    R[3].forEach(([code,name,amt],i)=>add(code,name,`${q} ${+q===1&&SING[R[2]]?SING[R[2]]:R[2]}: ${R[1].toLowerCase()}`,q,R[2],`$${amt.toFixed(amt%1?2:0)} per ${SING[R[2]]||R[2]}`,i===0||R[3].length===1?amt*q:null,(i>0?'Alternative or add-on. ':'')+cust));
   }
   return out;
 }
@@ -482,6 +493,71 @@ const MISC=[
 ];
 GROUPS.find(g=>g.k==='refr').opts=REFR.map(x=>[x[0],x[1]+' ('+x[2]+')']);
 GROUPS.find(g=>g.k==='misc').opts=MISC.map(x=>[x[0],x[1]+' ('+x[2]+')']);
+// More walk-through sections. Same shape as REFR: [key, label, unit, measures: [code, exact measure name, $ per unit]].
+// Codes and amounts: Consumers Energy 2027 Business Energy Efficiency Incentive Application.
+const LCTL=[
+ ['occ_s','Small rooms under 150 sq ft, lights left on','rooms',[['LC101a','Interior Lighting Occupancy Sensors per Space Controlled (< 150 ft²)',12]]],
+ ['occ_m','Rooms 150 to 500 sq ft, lights left on','rooms',[['LC101b','Interior Lighting Occupancy Sensors per Space Controlled (150 – 500 ft²)',35]]],
+ ['occ_l','Open areas over 500 sq ft, lights left on','spaces',[['LC101c','Interior Lighting Occupancy Sensors per Space Controlled (> 500 ft²)',85]]],
+ ['daylt','Lights near windows or skylights, no daylight sensor','watts',[['LC104','Interior Lighting Daylight Sensor Controls',0.09]]],
+ ['stair','Stairwell lights always on','watts',[['LC106','Interior Stairwell Lighting Controls',0.40]]],
+ ['ext_occ','Exterior lights on all night, no motion sensor','watts',[['LC108','Exterior Lighting Occupancy Sensor Controls',0.25],['LC107','Exterior Lighting Multi-Step Dimming Occupancy Sensor Controls',0.15]]],
+ ['ext_tmr','Exterior lights, no dimming schedule','watts',[['LC109','Exterior Lighting Multi-Step Dimming Timer Controls',0.15]]]
+];
+const DHW=[
+ ['gtank','Gas tank water heater, 55 gal or less, standard','heaters',[['HV402b','High-Efficiency Tank-Style Domestic Water Heater (≤ 55 gal, ≤ 75 MBH, ≥ 0.68 UEF)',150],['HV404a','High-Efficiency Tankless Domestic Water Heater, Natural Gas (≥ 0.87 UEF)',150],['HV405','ENERGY STAR Tank-Style Heat Pump Domestic Water Heater (≤ 55 gal)',950]]],
+ ['gtank_big','Gas tank water heater over 55 gal (75 MBH or less)','heaters',[['HV402c','High-Efficiency Tank-Style Domestic Water Heater (> 55 gal, ≤ 75 MBH, ≥ 0.80 UEF)',50]]],
+ ['gcomm','Commercial gas water heater over 75 MBH','heaters',[['HV403','High-Efficiency Tank-Style Domestic Water Heater (< 140 gal, > 75 MBH, ≥ 94% thermal efficiency)',275]]],
+ ['dhwboil','Water heating boiler over 75 MBH (enter total MBH)','MBH',[['HV401','High-Efficiency Domestic Water Heating Boiler (≥ 94% thermal efficiency)',1.5]]],
+ ['etank','Electric tank water heater, 55 gal or less','heaters',[['HV405','ENERGY STAR Tank-Style Heat Pump Domestic Water Heater (≤ 55 gal)',950],['HV404b','High-Efficiency Tankless Domestic Water Heater, Electric (≥ 0.95 UEF)',50]]]
+];
+const VFD=[
+ ['ecm_furn','Furnace or air handler blower, standard (PSC) motor, up to 7.5 HP','HP',[['VF301','Integrated Variable Speed Motor (e.g., ECM) on Furnace, UV, FCU and Light Duty AHU Fans',120]]],
+ ['ecm_cond','RTU condenser fan motors, standard','HP',[['VF302','Integrated Variable Speed Motor (e.g., ECM) on RTU Exterior Condenser Fans',35]]],
+ ['rtu_fan','RTU supply fan, single speed','tons',[['VF111','Two-Speed RTU Supply Fans',20]]],
+ ['circ_dhw_s','Hot water recirculation pump under 100 W','pumps',[['VF303a','ECM on Domestic Hot Water Recirculation Pump (< 100 W)',110]]],
+ ['circ_dhw_m','Hot water recirculation pump 100 to 500 W','pumps',[['VF303b','ECM on Domestic Hot Water Recirculation Pump (100 – 500 W)',300]]],
+ ['circ_hw_s','Heating circulator pump under 100 W','pumps',[['VF304a','ECM on Hydronic Heating Circulation Pump (< 100 W)',60]]],
+ ['circ_hw_m','Heating circulator pump 100 to 500 W','pumps',[['VF304b','ECM on Hydronic Heating Circulation Pump (100 – 500 W)',175]]],
+ ['vfd_sup','Air handler supply fan, constant speed (up to 100 HP)','HP',[['VF101','VFD on HVAC Supply Fans up to 100 HP',70]]],
+ ['vfd_ret','Air handler return fan, constant speed (up to 100 HP)','HP',[['VF102','VFD on HVAC Return Fans up to 100 HP',70]]],
+ ['vfd_hwp','Heating water pump, constant speed (up to 100 HP)','HP',[['VF105','VFD on HVAC Hydronic Heating Water Pumps up to 100 HP',100]]]
+];
+const KIT=[
+ ['hood','Kitchen exhaust hood runs full speed all day','CFM',[['RL304','Commercial Kitchen Ventilation Controls',0.5]]],
+ ['hood_eng','Kitchen hood to be replaced','CFM',[['RL305','Engineered Commercial Kitchen Ventilation Hoods',1]]],
+ ['dine','Restaurant dining room, no demand-controlled ventilation','sq ft',[['RL306','Restaurant Demand Control Ventilation (Dining Room Only)',0.1]]],
+ ['dish','Commercial dishwasher, gas water heat','units',[['RL307','Commercial Dishwasher (Natural Gas Water Heater)',250]]],
+ ['dish_uc','Under-counter dishwasher, gas water heat','units',[['RL308','Under-Counter Dishwasher (Natural Gas Water Heater)',50]]],
+ ['wash_g','Clothes washer, gas water heat','washers',[['RL302','Clothes Washer (Natural Gas Water Heater)',20]]],
+ ['wash_e','Clothes washer, electric water heat','washers',[['RL303','Clothes Washer (Electric Water Heater)',70]]],
+ ['ozone','Laundry without ozone system (washer capacity)','lbs',[['RL301','Laundry Ozone-Generation System (Natural Gas Water Heater)',40]]]
+];
+const PIPE=[
+ ['steam_s','Bare steam heating supply pipe','linear ft',[['IN101','Steam Space Heating (HVAC) Supply Piping',6]]],
+ ['steam_c','Bare steam condensate pipe','linear ft',[['IN102','Steam Space Heating (HVAC) Condensate Piping',3]]],
+ ['hyd','Bare hot water heating pipe (metal)','linear ft',[['IN103','Metallic Hydronic Space (HVAC) or Process Heating Piping',4]]],
+ ['dhw_u','Bare hot water pipe, unheated space','linear ft',[['IN104a','Metallic Domestic Hot Water Piping, Unconditioned Space',2]]],
+ ['dhw_c','Bare hot water pipe, heated space','linear ft',[['IN104b','Metallic Domestic Hot Water Piping, Conditioned Space',1]]],
+ ['suct_m','Bare cooler refrigerant suction line, heated space','linear ft',[['IN112a','DX Suction Refrigerant Pipe Insulation, Medium-Temperature Refrigeration, Conditioned Space',0.75]]],
+ ['suct_l','Bare freezer refrigerant suction line','linear ft',[['IN113','DX Suction Refrigerant Pipe Insulation, Low-Temperature Refrigeration',3]]],
+ ['duct_s','Uninsulated supply duct in crawl space or unheated area','sq ft',[['IN114','Supply Air Ductwork Insulation, Unconditioned Space',2]]],
+ ['duct_r','Uninsulated return duct in crawl space or unheated area','sq ft',[['IN115','Return Air Ductwork Insulation, Unconditioned Space',3]]],
+ ['duct_x','Uninsulated duct outdoors (e.g. on the roof)','sq ft',[['IN116','Supply Air Ductwork Insulation, Exterior Space',3]]]
+];
+const TUNE=[
+ ['trap','Failed-open steam traps (HVAC)','traps',[['TU205','HVAC Steam Traps (failed open)',175]]],
+ ['trapmon','Steam traps with no monitoring','traps',[['TU202','Steam Trap Monitoring System, Space Heat',60]]],
+ ['dmp_seal','Outdoor air dampers with worn seals (supply CFM)','CFM',[['TU204b','Repair Outdoor Air Damper Assembly (e.g., change damper seals)',0.01]]],
+ ['dmp_new','Outdoor air damper assembly broken (supply CFM)','CFM',[['TU204a','Replaced Outdoor-Air Damper Assembly',0.03]]],
+ ['chiller','Chiller 20 to 149 tons, due for tune-up','chillers',[['TU201a','Air- or Water-Cooled Chiller Tune-Up (20 – 149 tons)',650]]]
+];
+const SING={rooms:'room',spaces:'space',watts:'watt',heaters:'heater',pumps:'pump',washers:'washer',lbs:'lb',traps:'trap',chillers:'chiller',units:'unit',motors:'motor',doors:'door',PCs:'PC',tons:'ton','linear ft':'linear foot','sq ft of doorway':'sq ft'};
+const EXTRA=[
+ ['lctl',LCTL,'Electric customers.'],['dhw',DHW,'Natural gas customers unless electric is listed.'],['vfd',VFD,'Electric customers.'],
+ ['kit',KIT,'Pre-notification required for washers and dishwashers.'],['pipe',PIPE,'Pre-notification required; limit 500 linear feet per system for heating and hot water pipe.'],['tune',TUNE,'Natural gas customers; pre-notification required for damper work.']
+];
+for(const [k,L] of EXTRA)GROUPS.find(g=>g.k===k).opts=L.map(x=>[x[0],x[1]+' ('+x[2]+')']);
 // common equipment sizes
 const MBH_OPTS=[40,60,80,100,120,150,200,250,300,400,500,750,1000,1500,2000].map(m=>[String(m),(m*1000).toLocaleString()+' BTU']);
 const TON_OPTS=[1.5,2,2.5,3,3.5,4,5,6,7.5,8.5,10,12.5,15,20,25,30,40,50].map(t=>[String(t),t+' ton']);
