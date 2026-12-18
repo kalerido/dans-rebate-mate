@@ -160,7 +160,7 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <div class="grid2">
 <div><label for="btype">Building type</label><select id="btype"></select></div>
 <div><label for="esq">Square feet</label><input id="esq" type="number" inputmode="numeric" min="0" step="1"></div>
-<div><label for="eyr">Year built</label><input id="eyr" type="number" inputmode="numeric" min="1800" max="2100" step="1"></div>
+<div><label for="eyr">Year built</label><select id="eyr"></select></div>
 <div><label for="lh">Business hours per week</label><select id="lh"></select></div>
 </div>
 <p class="hint">Business hours set how long the lights run. Consumers Energy groups interior LED projects by weekly hours: LT500 under 40, LT501 40 to 70, LT502 71 to 140, LT503 over 140. Rates: Settings at the top.</p>
@@ -346,8 +346,14 @@ function fpCalc(){
   $('fpUse').disabled=!t;return t;
 }
 for(const id of['fa','fs','fl','fw'])$(id).addEventListener('input',fpCalc);
-$('eyr').addEventListener('input',()=>{const y=Math.round(v('eyr')),ok=y>1700&&y<=new Date().getFullYear();
-  $('yr').textContent=ok?String(y):'Enter below';$('age').textContent=ok?(new Date().getFullYear()-y)+' yrs':'—';flags(ok?y:null)});
+{const Y=new Date().getFullYear(),R=[[1800,1939,'Before 1940']];
+for(let a=1940;a<1980;a+=10)R.push([a,a+9,a+'s']);
+for(let a=1980;a<=Y;a+=5)R.push([a,Math.min(a+4,Y),a+(a+4<Y?'–'+(a+4):' or later')]);
+$('eyr').innerHTML='<option value="">Choose…</option>'+R.map(r=>`<option value="${r[0]}-${r[1]}">${r[2]}</option>`).join('');}
+$('eyr').addEventListener('input',()=>{const m=$('eyr').value.match(/^(\d+)-(\d+)$/),Y=new Date().getFullYear();
+  if(!m){$('yr').textContent='Enter below';$('age').textContent='—';flags(null);return}
+  const a=+m[1],b=+m[2],o=$('eyr').selectedOptions[0].textContent;
+  $('yr').textContent=o;$('age').textContent=a<1900?'85+ yrs':(Y-b)===(Y-a)?(Y-a)+' yrs':(Y-b)+'–'+(Y-a)+' yrs';flags(Math.round((a<1900?1930:a+b)/(a<1900?1:2)))});
 let found={t:'Not found',l:'Building sq ft'};
 $('esq').addEventListener('input',()=>{
   const n=v('esq');
