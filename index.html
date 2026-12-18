@@ -135,9 +135,7 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <div class="grid2">
 <div><label for="re">Electric $/kWh</label><input id="re" type="number" inputmode="decimal" min="0" step="0.001"></div>
 <div><label for="rg">Gas $/Mcf</label><input id="rg" type="number" inputmode="decimal" min="0" step="0.01"></div>
-<div><label for="lh">Lighting hours per week</label><select id="lh"></select></div>
 </div>
-<p class="hint">Hours the lights are on each week. Consumers Energy groups interior LED projects by weekly hours: LT500 under 40, LT501 40 to 70, LT502 71 to 140, LT503 over 140.</p>
 </details>
 
 <p id="status" role="status" aria-live="polite"></p>
@@ -171,8 +169,9 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <div><label for="btype">Building type</label><select id="btype"></select></div>
 <div><label for="esq">Square feet</label><input id="esq" type="number" inputmode="numeric" min="0" step="1"></div>
 <div><label for="eyr">Year built</label><input id="eyr" type="number" inputmode="numeric" min="1800" max="2100" step="1"></div>
+<div><label for="lh">Business hours per week</label><select id="lh"></select></div>
 </div>
-<p class="hint">Rates: Settings at the top.</p>
+<p class="hint">Business hours set how long the lights run. Consumers Energy groups interior LED projects by weekly hours: LT500 under 40, LT501 40 to 70, LT502 71 to 140, LT503 over 140. Rates: Settings at the top.</p>
 <details id="fp">
 <summary>Measure square feet from the map</summary>
 <p class="hint">Opens the address in Google Earth. In the Earth app, tap the ruler (Measure), choose Area, tap each corner of the roof and close the shape on the first point. Enter the area it shows below.</p>
