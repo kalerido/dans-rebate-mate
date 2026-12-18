@@ -141,6 +141,7 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <label for="gkey" style="margin-top:12px">Google API key (shared with the Checker, saved on this device)</label>
 <input id="gkey" type="password" autocomplete="off" placeholder="Paste your key" style="width:100%">
 <div style="margin-top:6px"><button type="button" id="showkey">Show key</button> <button type="button" id="copykey">Copy key</button> <span id="keymsg" class="hint"></span></div>
+<p class="hint" style="margin-top:8px">Version Dec 18 (address fix 3)</p>
 <p class="hint">Google Maps lookups: up to 40 a day across both apps, to stay free.</p>
 </details>
 
@@ -964,28 +965,39 @@ async function gLookup(q,st){
   try{
     const FM='places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.regularOpeningHours.weekdayDescriptions,places.rating,places.userRatingCount,places.googleMapsUri,places.businessStatus,places.primaryTypeDisplayName,places.location';
     const gp=async(path,body)=>{const r=await fetch('https://places.googleapis.com/v1/places:'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':FM},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);return j.places||[]};
-    const hits=await gp('searchText',{textQuery:q,pageSize:3});
-    let ps=hits.filter(x=>x.businessStatus);
-    // An exact address finds the address itself, not the business. Look for businesses right at that spot.
-    const loc=hits[0]?.location;
-    if(!ps.length&&loc){
-      const u=GS.get('gday')===day?+GS.get('gused')||0:0;GS.set('gused',u+1);
-      const near=(await gp('searchNearby',{locationRestriction:{circle:{center:loc,radius:35}},maxResultCount:10,rankPreference:'DISTANCE'})).filter(x=>x.businessStatus);
-      const num=(hits[0].formattedAddress||q).match(/^\s*(\d+)/)?.[1];
-      const same=num?near.filter(x=>(x.formattedAddress||'').trim().startsWith(num+' ')):[];
-      ps=same.length?same:near;
+    const bump=()=>{const u=GS.get('gday')===day?+GS.get('gused')||0:0;GS.set('gused',u+1)};
+    const live=a=>a.filter(x=>x.businessStatus);
+    const hits=await gp('searchText',{textQuery:q,pageSize:5});
+    let ps=live(hits);
+    const isAddr=!cur.name&&/^\s*\d+\s+\S/.test(q);
+    if(isAddr){
+      // A full address finds the address or building, not the businesses inside. List every business at that street number.
+      const num=q.match(/^\s*(\d+)/)[1],street=(q.match(/^\s*\d+\s+([^,]+)/)?.[1]||'').toLowerCase().replace(/\b(n|s|e|w|north|south|east|west|st|street|rd|road|ave|avenue|hwy|highway|dr|drive|blvd)\b\.?/g,'').replace(/\s+/g,' ').trim();
+      const here=x=>{const f=(x.formattedAddress||'').toLowerCase();return f.trim().startsWith(num+' ')&&(!street||f.includes(street.split(' ')[0]))};
+      const seen=new Set(),add=a=>{for(const x of a)if(here(x)&&!seen.has(x.googleMapsUri||x.displayName?.text)){seen.add(x.googleMapsUri||x.displayName?.text);all.push(x)}};
+      const all=[];add(live(hits));
+      bump();add(live(await gp('searchText',{textQuery:'businesses at '+q,pageSize:20})));
+      let loc=hits[0]?.location;
+      if(!loc){try{const g=await(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q='+enc(q))).json();if(g[0])loc={latitude:+g[0].lat,longitude:+g[0].lon}}catch(e){}}
+      if(loc){bump();add(live(await gp('searchNearby',{locationRestriction:{circle:{center:loc,radius:80}},maxResultCount:20,rankPreference:'DISTANCE'})))}
+      if(all.length)ps=all;
     }
-    const p=ps[0];
-    if(!p){$('bizMeta').textContent=hits.length?'Google found the address, but no business listed there.':'No Google Maps listing found.';return}
-    const nm=p.displayName?.text||'';
-    $('bizName').textContent=nm||'Business at this address';
-    $('bizMeta').textContent=[p.primaryTypeDisplayName?.text,p.businessStatus!=='OPERATIONAL'?p.businessStatus.replace(/_/g,' ').toLowerCase():null].filter(Boolean).join(' · ');
-    const rows=[['Address',p.formattedAddress],['Phone',p.nationalPhoneNumber||'Not listed'],['Website',p.websiteUri||'Not listed'],['Rating',p.rating?`${p.rating} ★ (${p.userRatingCount} reviews)`:'No reviews'],['Hours',p.regularOpeningHours?.weekdayDescriptions?.join('\n')||'Not listed']];
-    if(ps.length>1)rows.push(['Also found',ps.slice(1).map(x=>(x.displayName?.text||'')+' – '+(x.formattedAddress||'')).join('\n')]);
-    $('gInfo').innerHTML=rows.map(r=>`<dt>${esc(r[0])}</dt><dd style="white-space:pre-line">${esc(r[1])}</dd>`).join('');
-    const extra=[safe(p.googleMapsUri)&&{label:'Google Maps listing',url:p.googleMapsUri},safe(p.websiteUri)&&{label:'Website',url:p.websiteUri}].filter(Boolean);
-    $('biz').innerHTML=extra.map(l=>linkHtml(l,'main')).join('')+$('biz').innerHTML;
-    if(p.formattedAddress)$('gmMeasure').href='https://earth.google.com/web/search/'+enc(p.formattedAddress)+'/';
+    if(!ps.length){$('bizMeta').textContent=hits.length?'Google found the address, but no business listed there.':'No Google Maps listing found.';return}
+    const base=$('biz').innerHTML;
+    const show=i=>{
+      const p=ps[i];
+      $('bizName').textContent=p.displayName?.text||'Business at this address';
+      $('bizMeta').textContent=[p.primaryTypeDisplayName?.text,p.businessStatus!=='OPERATIONAL'?p.businessStatus.replace(/_/g,' ').toLowerCase():null,ps.length>1?`${ps.length} businesses here, tap one below`:null].filter(Boolean).join(' · ');
+      const rows=[['Address',p.formattedAddress],['Phone',p.nationalPhoneNumber||'Not listed'],['Website',p.websiteUri||'Not listed'],['Rating',p.rating?`${p.rating} ★ (${p.userRatingCount} reviews)`:'No reviews'],['Hours',p.regularOpeningHours?.weekdayDescriptions?.join('\n')||'Not listed']];
+      let h=rows.map(r=>`<dt>${esc(r[0])}</dt><dd style="white-space:pre-line">${esc(r[1])}</dd>`).join('');
+      if(ps.length>1)h+=`<dt>At this address</dt><dd><div class="chips">${ps.map((x,j)=>`<button type="button" data-pick="${j}" style="${j===i?'':'background:var(--bg);color:inherit;border:1.5px solid var(--line)'}">${esc(x.displayName?.text||'?')}${x.primaryTypeDisplayName?.text?' · '+esc(x.primaryTypeDisplayName.text):''}</button>`).join('')}</div></dd>`;
+      $('gInfo').innerHTML=h;
+      $('gInfo').querySelectorAll('[data-pick]').forEach(btn=>btn.onclick=()=>show(+btn.dataset.pick));
+      const extra=[safe(p.googleMapsUri)&&{label:'Google Maps listing',url:p.googleMapsUri},safe(p.websiteUri)&&{label:'Website',url:p.websiteUri}].filter(Boolean);
+      $('biz').innerHTML=extra.map(l=>linkHtml(l,'main')).join('')+base;
+      if(p.formattedAddress)$('gmMeasure').href='https://earth.google.com/web/search/'+enc(p.formattedAddress)+'/';
+    };
+    show(0);
   }catch(e){$('bizMeta').textContent='Google lookup failed: '+e.message}
 }
 
