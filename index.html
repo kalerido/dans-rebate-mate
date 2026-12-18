@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Business Evaluator</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <style>
 :root{color-scheme:dark;--bg:#141414;--panel:#1e1e1e;--field:#2a2a2a;--ink:#f2f2f2;--soft:#a3a3a3;--line:#333;--band:#3b82f6;--acc:#3b82f6;--accs:#1a2740}
 *{box-sizing:border-box;min-width:0}
@@ -101,6 +102,7 @@ legend{font-weight:600;padding:0;margin-bottom:6px}
 .flags{margin:10px 0 0;padding-left:1.2em}.flags li{margin:6px 0}
 footer{font-size:13px;color:var(--soft);margin-top:28px}
 @media(prefers-reduced-motion:no-preference){.pulse{animation:p 1.4s ease-in-out infinite}@keyframes p{50%{opacity:.45}}}
+#fpMap{height:360px;border-radius:12px;margin:12px 0 0;background:#222}#fpMap .leaflet-control-attribution{font-size:10px}
 </style>
 </head>
 <body>
@@ -174,7 +176,11 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <p class="hint">Business hours set how long the lights run. Consumers Energy groups interior LED projects by weekly hours: LT500 under 40, LT501 40 to 70, LT502 71 to 140, LT503 over 140. Rates: Settings at the top.</p>
 <details id="fp">
 <summary>Measure square feet from the map</summary>
-<p class="hint">Opens the address in Google Earth. In the Earth app, tap the ruler (Measure), choose Area, tap each corner of the roof and close the shape on the first point. Enter the area it shows below.</p>
+<p class="hint">Finds this address on a satellite map and measures the building outline for you. Tap other outlines to add or remove them (for attached buildings). If the outline is missing or wrong, tap "Trace it myself" and tap each corner of the roof.</p>
+<div class="row" style="margin-top:10px"><button type="button" id="fpAuto">Find building outline</button><button type="button" id="fpTrace" class="ghost">Trace it myself</button><button type="button" id="fpUndo" class="ghost" hidden>Undo point</button></div>
+<div id="fpMap" hidden></div>
+<p class="meta" id="fpMsg" aria-live="polite"></p>
+<p class="hint">Or measure it yourself in Google Earth: tap the ruler, choose Area, tap each corner and close the shape.</p>
 <div class="links" style="margin:10px 0"><a id="gmMeasure" href="https://earth.google.com/web/" target="_blank" rel="noopener">Open in Google Earth</a></div>
 <div class="grid2">
 <div><label for="fa">Traced area, sq ft</label><input id="fa" type="number" inputmode="decimal" min="0"></div>
@@ -353,6 +359,122 @@ $('esq').addEventListener('input',()=>{
   $('sqftL').textContent=n?'Building sq ft (entered)':found.l;
 });
 $('fpUse').addEventListener('click',()=>{const t=fpCalc();if(!t)return;$('esq').value=t;$('sqft').textContent=t.toLocaleString();$('sqftL').textContent='Building sq ft (measured)';energy()});
+
+// Automatic footprint: geocode the address (OpenStreetMap Nominatim), load building outlines
+// near it (OpenStreetMap Overpass), select the one at the address and measure it.
+// "Trace it myself" lets the user tap the roof corners on the satellite photo instead.
+const FP={q:'',map:null,layer:null,bldgs:[],sel:new Set(),trace:null,tracing:false,pt:null};
+const SQFT=10.7639;
+function ringArea(r){ // r: [[lat,lon],...], returns square meters (local flat projection, fine at building scale)
+  if(r.length<3)return 0;const R=6378137,la0=r.reduce((a,p)=>a+p[0],0)/r.length*Math.PI/180,k=Math.cos(la0);
+  let a=0;for(let i=0;i<r.length;i++){const p=r[i],q=r[(i+1)%r.length];
+    a+=(p[1]*k*R*Math.PI/180)*(q[0]*R*Math.PI/180)-(q[1]*k*R*Math.PI/180)*(p[0]*R*Math.PI/180)}
+  return Math.abs(a)/2;
+}
+function inRing(pt,r){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];
+  if((a[0]>pt[0])!==(b[0]>pt[0])&&pt[1]<(b[1]-a[1])*(pt[0]-a[0])/(b[0]-a[0])+a[1])c=!c}return c}
+function loadLeaflet(){
+  if(window.L)return Promise.resolve();
+  return new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+    s.integrity='sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';s.crossOrigin='';s.onload=ok;s.onerror=()=>no(new Error('Could not load the map.'));document.head.appendChild(s)});
+}
+async function fpEnsureMap(lat,lon){
+  await loadLeaflet();$('fpMap').hidden=false;
+  if(!FP.map){
+    FP.map=L.map('fpMap',{zoomControl:true,attributionControl:true,tap:true}).setView([lat,lon],19);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21,attribution:'Imagery © Esri · Outlines © OpenStreetMap'}).addTo(FP.map);
+    FP.layer=L.layerGroup().addTo(FP.map);
+    FP.map.on('click',e=>{if(FP.tracing)fpAddPt(e.latlng)});
+  }else FP.map.setView([lat,lon],19);
+  setTimeout(()=>FP.map.invalidateSize(),50);
+}
+async function geocode(q){
+  try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&q='+enc(q));
+    const j=await r.json();if(j[0])return{lat:+j[0].lat,lon:+j[0].lon}}catch(e){}
+  try{const r=await fetch('https://photon.komoot.io/api/?limit=1&q='+enc(q));const j=await r.json();
+    const c=j.features&&j.features[0]&&j.features[0].geometry.coordinates;if(c)return{lat:c[1],lon:c[0]}}catch(e){}
+  return null;
+}
+async function overpass(lat,lon){
+  const ql=`[out:json][timeout:25];(way["building"](around:120,${lat},${lon});relation["building"](around:120,${lat},${lon}););out geom;`;
+  for(const u of['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter']){
+    try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(ql),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+      if(r.ok)return(await r.json()).elements||[]}catch(e){}
+  }
+  throw new Error('The building outline service is busy. Try again in a minute, or trace it yourself.');
+}
+function toBldgs(els){
+  const out=[];
+  for(const e of els){
+    let outer=[],inner=[];
+    if(e.type==='way'&&e.geometry)outer=[e.geometry.map(p=>[p.lat,p.lon])];
+    else if(e.type==='relation')for(const m of e.members||[]){if(!m.geometry)continue;const r=m.geometry.map(p=>[p.lat,p.lon]);(m.role==='inner'?inner:outer).push(r)}
+    outer=outer.filter(r=>r.length>2);if(!outer.length)continue;
+    const area=outer.reduce((a,r)=>a+ringArea(r),0)-inner.reduce((a,r)=>a+ringArea(r),0);
+    const t=e.tags||{},lv=parseInt(t['building:levels'],10);
+    out.push({id:e.type+e.id,outer,inner,area,levels:lv>0?lv:null,name:t.name||'',num:t['addr:housenumber']||''});
+  }
+  return out;
+}
+function fpDraw(){
+  FP.layer.clearLayers();
+  for(const b of FP.bldgs){const on=FP.sel.has(b.id);
+    const pg=L.polygon([...b.outer,...b.inner],{color:on?'#3b82f6':'#ffffff',weight:on?3:1.5,opacity:on?1:.7,fillColor:'#3b82f6',fillOpacity:on?.35:.05});
+    pg.on('click',e=>{L.DomEvent.stopPropagation(e);if(FP.tracing){fpAddPt(e.latlng);return}
+      FP.sel.has(b.id)?FP.sel.delete(b.id):FP.sel.add(b.id);fpDraw();fpApply()});
+    pg.addTo(FP.layer)}
+  if(FP.pt)L.circleMarker(FP.pt,{radius:5,color:'#fff',weight:2,fillColor:'#ef4444',fillOpacity:1,interactive:false}).addTo(FP.layer);
+  if(FP.trace&&FP.trace.length){
+    (FP.trace.length>2?L.polygon(FP.trace,{color:'#facc15',weight:3,fillOpacity:.3,interactive:false}):L.polyline(FP.trace,{color:'#facc15',weight:3,interactive:false})).addTo(FP.layer);
+    for(const p of FP.trace)L.circleMarker(p,{radius:5,color:'#000',weight:1,fillColor:'#facc15',fillOpacity:1,interactive:false}).addTo(FP.layer)}
+}
+function fpApply(){
+  let ft=0,msg='';
+  if(FP.tracing){
+    ft=ringArea(FP.trace.map(p=>[p.lat,p.lng]))*SQFT;
+    msg=FP.trace.length<3?`Tap each corner of the roof on the photo (${FP.trace.length} so far).`:`Traced ${FP.trace.length} corners: ${Math.round(ft).toLocaleString()} sq ft. Keep tapping corners, or Undo point.`;
+  }else{
+    const s=FP.bldgs.filter(b=>FP.sel.has(b.id));ft=s.reduce((a,b)=>a+b.area,0)*SQFT;
+    const lv=s.length===1&&s[0].levels;if(lv)$('fs').value=lv;
+    msg=s.length?`Outline${s.length>1?'s':''} selected (blue): ${Math.round(ft).toLocaleString()} sq ft footprint${lv?`, ${lv} floor${lv>1?'s':''} on record`:''}. Tap another outline to add it, or tap a blue one to remove it.`:'No outline selected. Tap the building on the map, or trace it yourself.';
+  }
+  $('fpMsg').textContent=msg;
+  $('fa').value=ft?Math.round(ft):'';fpCalc();
+}
+function fpAddPt(ll){FP.trace.push(ll);$('fpUndo').hidden=false;fpDraw();fpApply()}
+async function fpAuto(){
+  const q=FP.q||$('addr').textContent;if(!q){$('fpMsg').textContent='Look up an address first.';return}
+  const b=$('fpAuto');b.disabled=true;$('fpMsg').textContent='Finding the address…';
+  try{
+    const g=await geocode(q);if(!g)throw new Error('Could not find that address on the map. Try the full street, city and state.');
+    await fpEnsureMap(g.lat,g.lon);FP.pt=[g.lat,g.lon];FP.tracing=false;FP.trace=[];$('fpUndo').hidden=true;$('fpTrace').textContent='Trace it myself';
+    $('fpMsg').textContent='Loading building outlines…';
+    FP.bldgs=toBldgs(await overpass(g.lat,g.lon));FP.sel.clear();
+    if(!FP.bldgs.length){fpDraw();$('fpMsg').textContent='No building outlines on file here. Tap "Trace it myself" and tap each corner of the roof.';return}
+    const pt=FP.pt,hit=FP.bldgs.filter(b=>b.outer.some(r=>inRing(pt,r)));
+    let pick=hit.sort((a,b)=>a.area-b.area)[0];
+    if(!pick){const num=(q.match(/^\s*(\d+)/)||[])[1];pick=num&&FP.bldgs.find(b=>b.num===num);}
+    if(!pick){const d=b=>{const r=b.outer[0],c=[r.reduce((a,p)=>a+p[0],0)/r.length,r.reduce((a,p)=>a+p[1],0)/r.length];return Math.hypot(c[0]-pt[0],(c[1]-pt[1])*Math.cos(pt[0]*Math.PI/180))};
+      const n=FP.bldgs.slice().sort((a,b)=>d(a)-d(b))[0];if(d(n)*111000<60)pick=n}
+    if(pick){FP.sel.add(pick.id);const bb=L.latLngBounds(pick.outer[0]);FP.map.fitBounds(bb.pad(.8),{maxZoom:20})}
+    fpDraw();fpApply();
+    if(pick&&!hit.length)$('fpMsg').textContent='Picked the closest outline to the address pin (red dot). Check it is the right building. '+$('fpMsg').textContent;
+  }catch(e){$('fpMsg').textContent=e.message||'Something went wrong. Try again.'}
+  finally{b.disabled=false}
+}
+async function fpTraceToggle(){
+  if(FP.tracing){FP.tracing=false;FP.trace=[];$('fpUndo').hidden=true;$('fpTrace').textContent='Trace it myself';fpDraw();fpApply();return}
+  if(!FP.map){const q=FP.q||$('addr').textContent;$('fpMsg').textContent='Finding the address…';
+    const g=q&&await geocode(q);if(!g){$('fpMsg').textContent='Could not find that address on the map.';return}
+    await fpEnsureMap(g.lat,g.lon);FP.pt=[g.lat,g.lon]}
+  FP.tracing=true;FP.trace=[];$('fpTrace').textContent='Stop tracing';fpDraw();fpApply();
+}
+function fpReset(q){FP.q=q;FP.bldgs=[];FP.sel.clear();FP.trace=[];FP.tracing=false;FP.pt=null;
+  if(FP.layer)FP.layer.clearLayers();$('fpMap').hidden=true;$('fpMsg').textContent='';$('fpUndo').hidden=true;$('fpTrace').textContent='Trace it myself'}
+$('fpAuto').addEventListener('click',fpAuto);
+$('fpTrace').addEventListener('click',fpTraceToggle);
+$('fpUndo').addEventListener('click',()=>{FP.trace.pop();if(!FP.trace.length)$('fpUndo').hidden=true;fpDraw();fpApply()});
+$('fp').addEventListener('toggle',()=>{if($('fp').open&&FP.q&&!FP.map&&!FP.bldgs.length)fpAuto();else if(FP.map)FP.map.invalidateSize()});
 
 // Equipment walk-through. Each group holds rows of {t:type, a:age, q:quantity}.
 // Heating, cooling and window savings are rule-of-thumb shares of that fuel's yearly use, weighted by unit count.
@@ -704,6 +826,7 @@ function showBase(q){
   $('esq').value='';$('eyr').value='';$('bk').value='';$('bt').value='';
   for(const id of['fa','fl','fw'])$(id).value='';$('fs').value=1;fpCalc();
   $('gmMeasure').href='https://earth.google.com/web/search/'+enc(q)+'/';
+  fpReset(q);
   blankEq();renderEq();
   energy();flags(null);
   $('det').innerHTML='';$('noteSec').classList.add('hide');$('srcSec').classList.add('hide');
