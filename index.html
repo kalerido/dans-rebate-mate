@@ -962,10 +962,21 @@ async function gLookup(q,st){
   GS.set('gday',day);GS.set('gused',used+1);
   $('bizMeta').textContent='Searching Google Maps…';
   try{
-    const res=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.regularOpeningHours.weekdayDescriptions,places.rating,places.userRatingCount,places.googleMapsUri,places.businessStatus,places.primaryTypeDisplayName'},body:JSON.stringify({textQuery:q,pageSize:3})});
-    const d=await res.json();if(!res.ok)throw new Error(d.error?.message||res.status);
-    const ps=(d.places||[]).filter(x=>x.businessStatus),p=ps[0];
-    if(!p){$('bizMeta').textContent='No Google Maps listing found.';return}
+    const FM='places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.regularOpeningHours.weekdayDescriptions,places.rating,places.userRatingCount,places.googleMapsUri,places.businessStatus,places.primaryTypeDisplayName,places.location';
+    const gp=async(path,body)=>{const r=await fetch('https://places.googleapis.com/v1/places:'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':FM},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);return j.places||[]};
+    const hits=await gp('searchText',{textQuery:q,pageSize:3});
+    let ps=hits.filter(x=>x.businessStatus);
+    // An exact address finds the address itself, not the business. Look for businesses right at that spot.
+    const loc=hits[0]?.location;
+    if(!ps.length&&loc){
+      const u=GS.get('gday')===day?+GS.get('gused')||0:0;GS.set('gused',u+1);
+      const near=(await gp('searchNearby',{locationRestriction:{circle:{center:loc,radius:35}},maxResultCount:10,rankPreference:'DISTANCE'})).filter(x=>x.businessStatus);
+      const num=(hits[0].formattedAddress||q).match(/^\s*(\d+)/)?.[1];
+      const same=num?near.filter(x=>(x.formattedAddress||'').trim().startsWith(num+' ')):[];
+      ps=same.length?same:near;
+    }
+    const p=ps[0];
+    if(!p){$('bizMeta').textContent=hits.length?'Google found the address, but no business listed there.':'No Google Maps listing found.';return}
     const nm=p.displayName?.text||'';
     $('bizName').textContent=nm||'Business at this address';
     $('bizMeta').textContent=[p.primaryTypeDisplayName?.text,p.businessStatus!=='OPERATIONAL'?p.businessStatus.replace(/_/g,' ').toLowerCase():null].filter(Boolean).join(' · ');
