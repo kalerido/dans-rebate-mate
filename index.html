@@ -61,6 +61,7 @@ ol.src{margin:0;padding-left:1.3em;font-size:15px}ol.src li{margin:4px 0;overflo
 #recent button{background:var(--panel);color:var(--ink);border:1.5px solid var(--line);font-weight:500;font-size:15px;min-height:44px;padding:0 14px;text-align:start}
 .hide{display:none}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.grid1{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:12px}.grid1 input{width:100%}
 .grid2 input,select{width:100%;flex:none}
 select{font:inherit;font-size:16px;min-height:48px;padding:0 10px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
 @media(max-width:420px){.grid2{grid-template-columns:minmax(0,1fr)}}
@@ -131,19 +132,6 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <p class="hint" id="hint" style="margin:0">Enter a business name or an address. Maps, record and review links appear right away. You enter square footage and year built.</p>
 </form>
 
-<details id="settings" class="card">
-<summary>Settings</summary>
-<p class="hint">Rates used for energy estimates. Saved on this device.</p>
-<div class="grid2">
-<div><label for="re">Electric $/kWh</label><input id="re" type="number" inputmode="decimal" min="0" step="0.001"></div>
-<div><label for="rg">Gas $/Mcf</label><input id="rg" type="number" inputmode="decimal" min="0" step="0.01"></div>
-</div>
-<label for="gkey" style="margin-top:12px">Google API key (shared with the Checker, saved on this device)</label>
-<input id="gkey" type="password" autocomplete="off" placeholder="Paste your key" style="width:100%">
-<div style="margin-top:6px"><button type="button" id="showkey">Show key</button> <button type="button" id="copykey">Copy key</button> <span id="keymsg" class="hint"></span></div>
-<p class="hint" style="margin-top:8px">Version Dec 18 (address fix 3)</p>
-<p class="hint">Google Maps lookups: up to 40 a day across both apps, to stay free.</p>
-</details>
 
 <p id="status" role="status" aria-live="polite"></p>
 
@@ -158,9 +146,18 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 
 <details class="card fold" id="energy">
 <summary>Energy snapshot</summary>
+<p class="meta">Typical use for this kind of building, priced at Consumers Energy commercial rates.</p>
+<div class="grid1">
+<div><label for="lh">Business hours per week</label><select id="lh"></select></div>
+<div><label for="btype">Building type</label><select id="btype"></select></div>
+<div><label for="eyr">Year built</label><select id="eyr"></select></div>
+<div><label for="esq">Square feet</label><input id="esq" type="number" inputmode="numeric" min="0" step="1"></div>
+</div>
+<div class="stats" id="expStats"></div>
+<input id="bk" type="hidden"><input id="bt" type="hidden"><div id="cmp" hidden></div>
 <details id="fp">
 <summary>Measure square feet from the map</summary>
-<p class="hint">Runs by itself when you search: finds the building outline and fills in Square feet below. Tap other outlines to add or remove them (for attached buildings). If the outline is missing or wrong, tap "Trace it myself" and tap each corner of the roof.</p>
+<p class="hint">Runs by itself when you search: finds the building outline and fills in Square feet above. Tap other outlines to add or remove them (for attached buildings). If the outline is missing or wrong, tap "Trace it myself" and tap each corner of the roof.</p>
 <div class="row" style="margin-top:10px"><button type="button" id="fpAuto">Find outline again</button><button type="button" id="fpTrace" class="ghost">Trace it myself</button><button type="button" id="fpUndo" class="ghost" hidden>Undo point</button></div>
 <div id="fpMap" hidden></div>
 <p class="meta" id="fpMsg" aria-live="polite"></p>
@@ -175,16 +172,6 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <p class="verdict" id="fpOut"></p>
 <button type="button" id="fpUse" class="ghost" disabled>Use this square footage</button>
 </details>
-<p class="meta">Typical use for this kind of building, priced at Consumers Energy commercial rates.</p>
-<div class="grid2">
-<div><label for="btype">Building type</label><select id="btype"></select></div>
-<div><label for="esq">Square feet</label><input id="esq" type="number" inputmode="numeric" min="0" step="1"></div>
-<div><label for="eyr">Year built</label><select id="eyr"></select></div>
-<div><label for="lh">Business hours per week</label><select id="lh"></select></div>
-</div>
-<div class="stats" id="expStats"></div>
-<input id="bk" type="hidden"><input id="bt" type="hidden"><div id="cmp" hidden></div>
-<p class="hint">Medians: Energy Star Portfolio Manager U.S. national median site EUI (Aug 2024). Electric/gas split per type is a rough estimate. Default rates are all-in averages, not a specific tariff: about 15¢/kWh (EIA Michigan commercial average, raised for the 2026 Consumers increase) and $9.63/Mcf (EIA Michigan commercial gas, 2025). 1 Mcf is taken as 1,037 thousand Btu..</p>
 </details>
 
 <div id="ovBlock">
@@ -253,6 +240,20 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <details id="recent" class="card hide fold">
 <summary>Recent lookups</summary>
 <ul id="recentList"></ul>
+</details>
+
+<details id="settings" class="card">
+<summary>Settings</summary>
+<p class="hint">Rates used for energy estimates. Saved on this device.</p>
+<div class="grid2">
+<div><label for="re">Electric $/kWh</label><input id="re" type="number" inputmode="decimal" min="0" step="0.001"></div>
+<div><label for="rg">Gas $/Mcf</label><input id="rg" type="number" inputmode="decimal" min="0" step="0.01"></div>
+</div>
+<label for="gkey" style="margin-top:12px">Google API key (shared with the Checker, saved on this device)</label>
+<input id="gkey" type="password" autocomplete="off" placeholder="Paste your key" style="width:100%">
+<div style="margin-top:6px"><button type="button" id="showkey">Show key</button> <button type="button" id="copykey">Copy key</button> <span id="keymsg" class="hint"></span></div>
+<p class="hint" style="margin-top:8px">Version Dec 18 (layout 1)</p>
+<p class="hint">Google Maps lookups: up to 40 a day across both apps, to stay free.</p>
 </details>
 
 <footer>Square footage is measured automatically when you search, from Google Maps' building outline (OpenStreetMap if Google has none); check it on the map. Year built is entered by hand. Energy and incentive figures are estimates for a first conversation.</footer>
