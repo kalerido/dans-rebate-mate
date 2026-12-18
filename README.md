@@ -1,4 +1,4 @@
-# Business Evaluator
+# Dan's Rebate Mate
 
 A phone-friendly web app for walking into a business with basic knowledge of it:
 maps and record links, an energy snapshot priced at Consumers Energy rates,

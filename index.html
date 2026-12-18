@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Business Evaluator</title>
+<title>Dan's Rebate Mate</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <style>
 :root{color-scheme:dark;--bg:#141414;--panel:#1e1e1e;--field:#2a2a2a;--ink:#f2f2f2;--soft:#a3a3a3;--line:#333;--band:#3b82f6;--acc:#3b82f6;--accs:#1a2740}
@@ -107,7 +107,7 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 </head>
 <body>
 <div id="gate"><form id="gateForm" class="card" autocomplete="off">
-<h1>Business Evaluator</h1>
+<h1>Dan's Rebate Mate</h1>
 <label for="pw">Password</label>
 <input id="pw" type="password" inputmode="numeric" autocomplete="current-password" required>
 <button type="submit">Open</button>
@@ -115,14 +115,14 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 </form></div>
 <div id="app" hidden>
 <header><div class="wrap">
-<h1>Business Evaluator</h1>
+<h1>Dan's Rebate Mate</h1>
 <p>Know the business and its building before you walk in.</p>
 </div></header>
 <main><div class="wrap">
 <form id="search" class="card" autocomplete="on" novalidate>
 <div><label for="f_name">Business name</label><input id="f_name" type="text" autocomplete="organization" placeholder="e.g. Rosa's Bakery"></div>
 <div class="grid2" style="margin-top:0">
-<div><label for="f_city">City and state</label><input id="f_city" type="text" autocomplete="address-level2" placeholder="e.g. Lansing, MI"></div>
+<div><label for="f_city">City</label><input id="f_city" type="text" autocomplete="address-level2" placeholder="e.g. Lansing"></div>
 <div><label for="f_phone">Phone</label><input id="f_phone" type="tel" autocomplete="tel" placeholder="(555) 123-4567"></div>
 </div>
 <div><label for="f_addr">Full address</label><input id="f_addr" type="text" autocomplete="street-address" placeholder="e.g. 123 Main St, Lansing, MI 48933"></div>
@@ -287,7 +287,8 @@ let busy=false,ctrl=null,cur={};
 const FIELDS={name:'f_name',city:'f_city',phone:'f_phone',addr:'f_addr',web:'f_web'};
 function getInfo(){const o={};for(const k in FIELDS)o[k]=$(FIELDS[k]).value.trim();return o}
 function setInfo(o){for(const k in FIELDS)$(FIELDS[k]).value=(o&&o[k])||''}
-const qFrom=i=>i.addr||[i.name,i.city].filter(Boolean).join(', ');
+const mi=s=>s&&!/\b(MI|Michigan)\b/i.test(s)?s+', MI':s;
+const qFrom=i=>i.addr?mi(i.addr):[i.name,mi(i.city)].filter(Boolean).join(', ');
 const labelOf=i=>i.name?(i.name+(i.addr||i.city?' · '+(i.addr||i.city):'')):i.addr;
 
 // [key, label, median site EUI kBtu/ft2 (Energy Star, Aug 2024), rough electric share of site energy]
@@ -497,7 +498,7 @@ async function fpAuto(){
   const q=FP.q||$('addr').textContent;if(!q){$('fpMsg').textContent='Look up an address first.';return}
   const b=$('fpAuto');b.disabled=true;$('fpMsg').textContent='Finding the address…';
   try{
-    const g=await geocode(q);if(!g)throw new Error('Could not find that address on the map. Try the full street, city and state.');
+    const g=await geocode(q);if(!g)throw new Error('Could not find that address on the map. Try the full street and city.');
     await fpEnsureMap(g.lat,g.lon);FP.pt=[g.lat,g.lon];FP.tracing=false;FP.trace=[];$('fpUndo').hidden=true;$('fpTrace').textContent='Trace it myself';
     $('fpMsg').textContent='Loading building outlines…';
     try{FP.bldgs=await tileBldgs(g.lat,g.lon)}catch(e){FP.bldgs=[]}
@@ -943,7 +944,7 @@ function run(info){
   const rec=loadRecent().filter(r=>r.q.toLowerCase()!==q.toLowerCase());
   rec.unshift({q,info,label:labelOf(info),t:Date.now()});saveRecent(rec);drawRecent();
   $('out').scrollIntoView({behavior:'smooth',block:'start'});
-  gLookup(info.name?[info.name,info.addr||info.city].filter(Boolean).join(' '):q,st);
+  gLookup(info.name?[info.name,mi(info.addr||info.city)].filter(Boolean).join(' '):q,st);
 }
 const GS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 $('gkey').value=GS.get('gkey')||'';
