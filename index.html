@@ -1073,6 +1073,10 @@ async function gLookup(q,st){
 
 $('search').addEventListener('submit',e=>{e.preventDefault();run(getInfo())});
 drawRecent();
+// TEMPORARY: show every section on page load, with no search and no Google calls.
+// To hide them again until a search, change true to false.
+const SHOW_ALL_ON_LOAD=true;
+if(SHOW_ALL_ON_LOAD){$('out').classList.remove('hide');energy();flags(null);fpCalc()}
 }
 </script>
 </body>
