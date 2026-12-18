@@ -495,7 +495,7 @@ function fpPick(q){
   let pick=hit.sort((a,b)=>a.area-b.area)[0];
   if(!pick){const num=(q.match(/^\s*(\d+)/)||[])[1],ql=q.toLowerCase();
     pick=num&&FP.bldgs.find(b=>b.num===num&&b.street&&ql.includes(b.street.toLowerCase().split(' ')[0]))}
-  if(!pick){const n=FP.bldgs.slice().sort((a,b)=>edgeDist(pt,a)-edgeDist(pt,b))[0];if(edgeDist(pt,n)<40)pick=n}
+  if(!pick){const n=FP.bldgs.slice().sort((a,b)=>edgeDist(pt,a)-edgeDist(pt,b))[0];if(n&&edgeDist(pt,n)<40)pick=n}
   FP.hit=hit.length>0;return pick||null;
 }
 async function fpAuto(){
