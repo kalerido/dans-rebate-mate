@@ -377,6 +377,7 @@ const GROUPS=[
  {k:'light',l:'Lighting fixtures',u:'Qty',opts:LIGHTS.map(x=>[x[0],x[1]])},
  {k:'win',l:'Windows',u:'Qty',opts:[['low','Newer double-pane'],['dbl','Older double-pane'],['single','Single-pane']]},
  {k:'refr',l:'Refrigeration',u:'Qty',noscore:true,opts:[]},
+ {k:'misc',l:'Misc. electric',u:'Qty',noscore:true,opts:[]},
  {k:'ctl',l:'Thermostat and controls',single:true,opts:[['bms','Smart or building controls'],['prog','Programmable, in use'],['manual','Manual, same temp all day']]},
  {k:'ins',l:'Insulation and drafts',single:true,opts:[['good','Good'],['avg','Average'],['poor','Poor or drafty']]}
 ];
@@ -449,9 +450,9 @@ function qualified(){
   if(n==='poor'||n==='avg'){const roof=sq?sq/fl:0;
     add('BE102a','Flat Roof Insulation, R-10 to R-18',roof?`Insulate about ${Math.round(roof).toLocaleString()} sq ft of roof`:'Insulate the roof',Math.round(roof),'sq ft','$0.16 per sq ft',roof?.16*roof:null,'Natural gas customers; pre-notification required.');
     if(n==='poor')add('BE101','Wall Insulation','Insulate exterior walls',0,'sq ft','$0.60 per sq ft',null,'Measure wall area to estimate.');}
-  for(const r of rowsOf('refr')){
-    const R=REFR.find(x=>x[0]===r.t);if(!R)continue;const q=+r.q;
-    R[3].forEach(([code,name,amt],i)=>add(code,name,`${q} ${R[2]}: ${R[1].toLowerCase()}`,q,R[2],`$${amt} per ${R[2].replace(/s$/,'').replace('linear ft','linear foot').replace('sq ft of doorway','sq ft')}`,i===0||R[3].length===1?amt*q:null,(i>0?'Alternative or add-on. ':'')+'Electric customers; pre-notification required.'));
+  for(const [gk,LIST,cust] of [['refr',REFR,'Electric customers; pre-notification required.'],['misc',MISC,'Electric customers.']])for(const r of rowsOf(gk)){
+    const R=LIST.find(x=>x[0]===r.t);if(!R)continue;const q=+r.q;
+    R[3].forEach(([code,name,amt],i)=>add(code,name,`${q} ${R[2]}: ${R[1].toLowerCase()}`,q,R[2],`$${amt.toFixed(amt%1?2:0)} per ${R[2].replace(/s$/,'').replace('linear ft','linear foot').replace('sq ft of doorway','sq ft')}`,i===0||R[3].length===1?amt*q:null,(i>0?'Alternative or add-on. ':'')+cust));
   }
   return out;
 }
@@ -468,7 +469,19 @@ function renderQM(){
     setTimeout(()=>$('qmCopy').textContent='Copy measure list',1800);
   };
 }
+// Misc. electric items, same shape as REFR (2027 application, Miscellaneous Electric section)
+const MISC=[
+ ['strip','Workstations without smart power strips','units',[['ME101','Advanced Power Strips (Tier 1)',4]]],
+ ['pcpm','Office PCs left on, no power management','PCs',[['ME102','Network Power Management Software (per PC controlled)',12]]],
+ ['vbev','Beverage vending machine, no miser','units',[['ME103','Beverage Vending Machine Miser',65]]],
+ ['vsnack','Snack vending machine, no miser','units',[['ME106','Snack Vending Machine Miser',25]]],
+ ['water','Drinking water cooler, no miser','units',[['ME105','Drinking Water Cooling Miser',50]]],
+ ['dryer','Restroom paper towels or old hand dryers','units',[['ME107','High-Efficiency Electric Hand Dryers',100]]],
+ ['vbelt1','Belt-driven motors 1 to 25 HP, standard belts','HP',[['ME108','Cogged V-Belt Drives (1 to 25 HP)',5]]],
+ ['vbelt2','Belt-driven motors 26 to 500 HP, standard belts','HP',[['ME109','Cogged V-Belt Drives (26 to 500 HP)',2.5]]]
+];
 GROUPS.find(g=>g.k==='refr').opts=REFR.map(x=>[x[0],x[1]+' ('+x[2]+')']);
+GROUPS.find(g=>g.k==='misc').opts=MISC.map(x=>[x[0],x[1]+' ('+x[2]+')']);
 // common equipment sizes
 const MBH_OPTS=[40,60,80,100,120,150,200,250,300,400,500,750,1000,1500,2000].map(m=>[String(m),(m*1000).toLocaleString()+' BTU']);
 const TON_OPTS=[1.5,2,2.5,3,3.5,4,5,6,7.5,8.5,10,12.5,15,20,25,30,40,50].map(t=>[String(t),t+' ton']);
