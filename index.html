@@ -138,6 +138,9 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <div><label for="re">Electric $/kWh</label><input id="re" type="number" inputmode="decimal" min="0" step="0.001"></div>
 <div><label for="rg">Gas $/Mcf</label><input id="rg" type="number" inputmode="decimal" min="0" step="0.01"></div>
 </div>
+<label for="gkey" style="margin-top:12px">Google API key (shared with the Checker, saved on this device)</label>
+<input id="gkey" type="password" autocomplete="off" placeholder="Paste your key" style="width:100%">
+<p class="hint">Google Maps lookups: up to 40 a day across both apps, to stay free.</p>
 </details>
 
 <p id="status" role="status" aria-live="polite"></p>
@@ -227,6 +230,7 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <details class="card fold" id="bizSec">
 <summary id="bizName">Business at this address</summary>
 <p class="meta" id="bizMeta"></p>
+<dl id="gInfo" style="margin-top:10px"></dl>
 <div class="links" id="biz" style="margin-top:10px"></div>
 </details>
 
@@ -935,6 +939,34 @@ function run(info){
   const rec=loadRecent().filter(r=>r.q.toLowerCase()!==q.toLowerCase());
   rec.unshift({q,info,label:labelOf(info),t:Date.now()});saveRecent(rec);drawRecent();
   $('out').scrollIntoView({behavior:'smooth',block:'start'});
+  gLookup(info.name?[info.name,info.addr||info.city].filter(Boolean).join(' '):q,st);
+}
+const GS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+$('gkey').value=GS.get('gkey')||'';
+$('gkey').addEventListener('change',()=>GS.set('gkey',$('gkey').value.trim()));
+async function gLookup(q,st){
+  $('gInfo').innerHTML='';
+  const key=GS.get('gkey');
+  if(!key){$('gInfo').innerHTML='<dd style="grid-column:1/-1" class="hint">Add your Google key in Settings for live Google Maps results.</dd>';return}
+  const day=new Date().toLocaleDateString('en-CA'),used=GS.get('gday')===day?+GS.get('gused')||0:0;
+  if(used>=40){$('gInfo').innerHTML='<dd style="grid-column:1/-1" class="hint">Daily limit of 40 Google lookups reached, to stay free.</dd>';return}
+  GS.set('gday',day);GS.set('gused',used+1);
+  $('bizMeta').textContent='Searching Google Maps…';
+  try{
+    const res=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.regularOpeningHours.weekdayDescriptions,places.rating,places.userRatingCount,places.googleMapsUri,places.businessStatus,places.primaryTypeDisplayName'},body:JSON.stringify({textQuery:q,pageSize:3})});
+    const d=await res.json();if(!res.ok)throw new Error(d.error?.message||res.status);
+    const ps=(d.places||[]).filter(x=>x.businessStatus),p=ps[0];
+    if(!p){$('bizMeta').textContent='No Google Maps listing found.';return}
+    const nm=p.displayName?.text||'';
+    $('bizName').textContent=nm||'Business at this address';
+    $('bizMeta').textContent=[p.primaryTypeDisplayName?.text,p.businessStatus!=='OPERATIONAL'?p.businessStatus.replace(/_/g,' ').toLowerCase():null].filter(Boolean).join(' · ');
+    const rows=[['Address',p.formattedAddress],['Phone',p.nationalPhoneNumber||'Not listed'],['Website',p.websiteUri||'Not listed'],['Rating',p.rating?`${p.rating} ★ (${p.userRatingCount} reviews)`:'No reviews'],['Hours',p.regularOpeningHours?.weekdayDescriptions?.join('\n')||'Not listed']];
+    if(ps.length>1)rows.push(['Also found',ps.slice(1).map(x=>(x.displayName?.text||'')+' – '+(x.formattedAddress||'')).join('\n')]);
+    $('gInfo').innerHTML=rows.map(r=>`<dt>${esc(r[0])}</dt><dd style="white-space:pre-line">${esc(r[1])}</dd>`).join('');
+    const extra=[safe(p.googleMapsUri)&&{label:'Google Maps listing',url:p.googleMapsUri},safe(p.websiteUri)&&{label:'Website',url:p.websiteUri}].filter(Boolean);
+    $('biz').innerHTML=extra.map(l=>linkHtml(l,'main')).join('')+$('biz').innerHTML;
+    if(p.formattedAddress)$('gmMeasure').href='https://earth.google.com/web/search/'+enc(p.formattedAddress)+'/';
+  }catch(e){$('bizMeta').textContent='Google lookup failed: '+e.message}
 }
 
 $('search').addEventListener('submit',e=>{e.preventDefault();run(getInfo())});
