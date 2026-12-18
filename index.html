@@ -65,6 +65,8 @@ select{font:inherit;font-size:16px;min-height:48px;padding:0 10px;border-radius:
 details#fp{margin-top:14px;border:1.5px solid var(--line);border-radius:12px;padding:4px 14px 14px}
 details#fp summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
 details#fp .grid2{margin-top:0}
+textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink);resize:vertical}
+#aiSec .links button{min-height:48px}
 h3.sub{font-size:18px;margin:22px 0 4px}
 .bars{margin-top:14px;display:grid;gap:8px}
 .bar{display:grid;grid-template-columns:6.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
@@ -148,6 +150,20 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <div class="stat"><b id="yr">…</b><span>Year built</span></div>
 <div class="stat"><b id="age">…</b><span>Building age</span></div>
 </div>
+
+<section class="card" id="aiSec">
+<h2>Research with AI</h2>
+<p class="meta">Runs on your own AI app and subscription. Open it with the question filled in, or copy the question and paste it in.</p>
+<div class="links" style="margin-top:10px">
+<a class="main" id="aiClaude" href="https://claude.ai/new" target="_blank" rel="noopener">Ask Claude</a>
+<a id="aiGpt" href="https://chatgpt.com/" target="_blank" rel="noopener">Ask ChatGPT</a>
+<button type="button" id="aiCopy" class="ghost">Copy question</button>
+</div>
+<label for="aiPaste" style="margin-top:14px">Paste the AI's answer</label>
+<textarea id="aiPaste" rows="4" placeholder="Square feet: 5,000&#10;Year built: 1975"></textarea>
+<button type="button" id="aiFill" class="ghost" style="margin-top:8px">Fill in square feet and year built</button>
+<p class="hint" id="aiMsg"></p>
+</section>
 
 <section class="card" id="energy">
 <h2>Energy snapshot</h2>
@@ -654,6 +670,37 @@ function render(d,sources,q){
   if(uniq.length){$('src').innerHTML=uniq.map(s=>`<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title||s.url)}</a></li>`).join('');$('srcSec').classList.remove('hide')}
 }
 
+function aiPrompt(i){
+  const who=[i.name,i.addr||i.city].filter(Boolean).join(', ');
+  return `Look up this commercial building in public records (county or city assessor, BS&A Online, LoopNet, Zillow) and business listings: ${who}${i.phone?' (phone '+i.phone+')':''}.
+Answer in exactly this format, using "unknown" if you can't find it, and only report numbers you found in a source:
+Square feet: <total building square feet, not lot size>
+Year built: <year>
+Stories: <number>
+Building type: <office, retail, restaurant, warehouse, etc.>
+Business website: <url>
+Social and review links: <urls>
+Sources: <urls you used>`;
+}
+function aiSetup(i){
+  const t=aiPrompt(i);
+  $('aiClaude').href='https://claude.ai/new?q='+enc(t);
+  $('aiGpt').href='https://chatgpt.com/?q='+enc(t);
+  $('aiCopy').onclick=async()=>{try{await navigator.clipboard.writeText(t);$('aiCopy').textContent='Copied'}catch(e){$('aiCopy').textContent='Copy failed'}setTimeout(()=>$('aiCopy').textContent='Copy question',1800)};
+  $('aiPaste').value='';$('aiMsg').textContent='';
+}
+$('aiFill').addEventListener('click',()=>{
+  const t=$('aiPaste').value,grab=re=>{const m=t.match(re);return m?parseFloat(m[1].replace(/,/g,'')):null};
+  const sq=grab(/square\s*f(?:ee|oo)t[^:\d]*:?\s*([\d,]+(?:\.\d+)?)/i)||grab(/([\d,]{3,})\s*(?:sq\.?\s*ft|square feet)/i);
+  const yr=grab(/year\s*built[^:\d]*:?\s*(\d{4})/i)||grab(/built\s*(?:in\s*)?(\d{4})/i);
+  const st=grab(/stories[^:\d]*:?\s*(\d+)/i);
+  const got=[];
+  if(sq&&sq>100){$('esq').value=Math.round(sq);$('esq').dispatchEvent(new Event('input'));got.push(Math.round(sq).toLocaleString()+' sq ft')}
+  if(yr&&yr>1700){$('eyr').value=yr;$('eyr').dispatchEvent(new Event('input'));got.push('built '+yr)}
+  if(st&&st<100){$('fs').value=st;got.push(st+' stories')}
+  $('aiMsg').textContent=got.length?'Filled in: '+got.join(', ')+'. Check the sources the AI gave.':'Could not find square feet or year built in that text. Type them into the Energy snapshot instead.';
+});
+
 function run(info){
   const q=qFrom(info);
   if(!info.name&&!info.addr){$('status').className='err';$('status').textContent='Enter a business name or a full address.';$('f_name').focus();return}
@@ -661,6 +708,7 @@ function run(info){
   showBase(q);
   if(info.name)$('addr').textContent=labelOf(info);
   render({},[],q);
+  aiSetup(info);
   $('sqft').textContent='Enter below';$('yr').textContent='Enter below';$('age').textContent='—';
   found={t:'Enter below',l:'Building sq ft'};
   const st=$('status');st.className='';st.textContent='Enter square feet and year built in the Energy snapshot. Use the record links to look them up.';
