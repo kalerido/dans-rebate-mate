@@ -156,14 +156,6 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 
 <details class="card fold" id="energy">
 <summary>Energy snapshot</summary>
-<p class="meta">Typical use for this kind of building, priced at Consumers Energy commercial rates.</p>
-<div class="grid2">
-<div><label for="btype">Building type</label><select id="btype"></select></div>
-<div><label for="esq">Square feet</label><input id="esq" type="number" inputmode="numeric" min="0" step="1"></div>
-<div><label for="eyr">Year built</label><select id="eyr"></select></div>
-<div><label for="lh">Business hours per week</label><select id="lh"></select></div>
-</div>
-<p class="hint">Business hours set how long the lights run. Consumers Energy groups interior LED projects by weekly hours: LT500 under 40, LT501 40 to 70, LT502 71 to 140, LT503 over 140. Rates: Settings at the top.</p>
 <details id="fp">
 <summary>Measure square feet from the map</summary>
 <p class="hint">Finds this address on a satellite map and measures the building outline for you. Tap other outlines to add or remove them (for attached buildings). If the outline is missing or wrong, tap "Trace it myself" and tap each corner of the roof.</p>
@@ -181,14 +173,15 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <p class="verdict" id="fpOut"></p>
 <button type="button" id="fpUse" class="ghost" disabled>Use this square footage</button>
 </details>
-<div class="stats" id="expStats"></div>
-<h3 class="sub">Compare their bills</h3>
-<p class="meta">Enter their average monthly use from a bill (12-month average is best).</p>
+<p class="meta">Typical use for this kind of building, priced at Consumers Energy commercial rates.</p>
 <div class="grid2">
-<div><label for="bk">kWh per month</label><input id="bk" type="number" inputmode="numeric" min="0"></div>
-<div><label for="bt">Mcf per month</label><input id="bt" type="number" inputmode="decimal" min="0" step="0.1"></div>
+<div><label for="btype">Building type</label><select id="btype"></select></div>
+<div><label for="esq">Square feet</label><input id="esq" type="number" inputmode="numeric" min="0" step="1"></div>
+<div><label for="eyr">Year built</label><select id="eyr"></select></div>
+<div><label for="lh">Business hours per week</label><select id="lh"></select></div>
 </div>
-<div id="cmp"></div>
+<div class="stats" id="expStats"></div>
+<input id="bk" type="hidden"><input id="bt" type="hidden"><div id="cmp" hidden></div>
 <p class="hint">Medians: Energy Star Portfolio Manager U.S. national median site EUI (Aug 2024). Electric/gas split per type is a rough estimate. Default rates are all-in averages, not a specific tariff: about 15¢/kWh (EIA Michigan commercial average, raised for the 2026 Consumers increase) and $9.63/Mcf (EIA Michigan commercial gas, 2025). 1 Mcf is taken as 1,037 thousand Btu..</p>
 </details>
 
@@ -210,27 +203,23 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 </details>
 
 <details class="card fold" id="qmSec">
-<summary>Qualified measures</summary>
+<summary>Rebates and recommendations</summary>
 <p class="meta">Consumers Energy 2027 Business Energy Efficiency incentives this site qualifies for, based on the walk-through.</p>
 <div id="qm"><p class="hint">Fill in the walk-through above and the measures this site qualifies for will appear here.</p></div>
 <button type="button" id="qmCopy" class="ghost" hidden style="margin-top:12px">Copy measure list</button>
+<h3 class="sub">What to look for</h3>
+<p class="meta" id="ageEra"></p>
+<ul class="flags" id="flags"></ul>
 <div class="links" style="margin-top:12px">
 <a class="main" href="https://www.clearesult.com/partner-hub/program-resources/consumers-energy-business/Incentive-Application" target="_blank" rel="noopener">Incentive application</a>
 <a href="https://consumersenergy.com/startsaving" target="_blank" rel="noopener">Incentive catalog</a>
+<a href="https://www.consumersenergy.com/business/savings-and-energy-solutions/energy-efficiency" target="_blank" rel="noopener">Consumers Energy business rebates</a>
+<a href="https://www.consumersenergy.com/business/rebates-and-discounts/custom-business-incentives" target="_blank" rel="noopener">Custom incentives</a>
+<a href="https://www.consumersenergy.com/business/savings-and-energy-solutions/large-business-solutions" target="_blank" rel="noopener">Large business programs</a>
 </div>
 <p class="hint">Incentives are capped at 75% of project cost. Products at least 50% made in Michigan earn a 20% Buy Michigan bonus. Most retrofits need a pre-notification application before work starts and must be installed within 90 days. Program questions: 888-674-2770 or BusinessEnergyEfficiency@cmsenergy.com. Amounts are from the 2027 application; check the current form before quoting.</p>
 </details>
 
-<details class="card fold" id="ageSec">
-<summary>What to look for</summary>
-<p class="meta" id="ageEra"></p>
-<ul class="flags" id="flags"></ul>
-<div class="links" style="margin-top:12px">
-<a class="main" href="https://www.consumersenergy.com/business/savings-and-energy-solutions/energy-efficiency" target="_blank" rel="noopener">Consumers Energy business rebates</a>
-<a href="https://www.consumersenergy.com/business/rebates-and-discounts/custom-business-incentives" target="_blank" rel="noopener">Custom incentives</a>
-<a href="https://www.consumersenergy.com/business/savings-and-energy-solutions/large-business-solutions" target="_blank" rel="noopener">Large business programs</a>
-</div>
-</details>
 
 <details class="card fold">
 <summary>Maps</summary>
