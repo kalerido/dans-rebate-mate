@@ -1231,8 +1231,8 @@ function fillChoices(L,form,miss){
   for(const g of APP_CHOICES){
     if(g.many){for(const n of appPick[g.k]||[]){try{form.getCheckBox(n).check()}catch(e){miss.push(n)}}continue}
     const val=appPick[g.k];if(!val)continue;
-    // The form also has a leftover single "TypeOfApplication" box preset to New Construction; clear it so only the chosen one shows.
-    if(g.k==='type')try{const af=form.getField('ApplicantInfo.TypeOfApplication').acroField;for(const w of af.getWidgets())w.setAppearanceState(L.PDFName.of('Off'));af.dict.set(L.PDFName.of('V'),L.PDFName.of('Off'))}catch(e){}
+    // Leave the hidden "ApplicantInfo.TypeOfApplication" field alone: it is preset to 1218, and the form's own scripts read it
+    // (1218 = retrofit). Clearing it made the scripts switch to New Construction and hit rows that don't exist ("Field ... is absent").
     pickOne(g.f,val);
   }
 }
