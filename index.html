@@ -129,6 +129,7 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <div><label for="f_addr">Full address</label><input id="f_addr" type="text" autocomplete="street-address" placeholder="e.g. 123 Main St, Lansing, MI 48933"></div>
 <div><label for="f_web">Email or website</label><input id="f_web" type="text" inputmode="url" autocomplete="url" placeholder="info@rosasbakery.com"></div>
 <button id="go" type="submit">Check this business</button>
+<p class="hint" id="gCount" style="margin:0"></p>
 <p class="hint" id="hint" style="margin:0">Enter a business name or an address. Maps, record and review links appear right away. You enter square footage and year built.</p>
 </form>
 
@@ -364,7 +365,7 @@ for(let a=1940;a<1980;a+=10)R.push([a,a+9,a+'s']);
 for(let a=1980;a<=Y;a+=5)R.push([a,Math.min(a+4,Y),a+(a+4<Y?'–'+(a+4):' or later')]);
 $('eyr').innerHTML='<option value="">Choose…</option>'+R.map(r=>`<option value="${r[0]}-${r[1]}">${r[2]}</option>`).join('');}
 $('eyr').addEventListener('input',()=>{const m=$('eyr').value.match(/^(\d+)-(\d+)$/),Y=new Date().getFullYear();
-  if(!m){$('yr').textContent='Enter below';$('age').textContent='—';flags(null);return}
+  if(!m){$('yr').textContent='\u00a0';$('age').textContent='—';flags(null);return}
   const a=+m[1],b=+m[2],o=$('eyr').selectedOptions[0].textContent;
   $('yr').textContent=o;$('age').textContent=a<1900?'85+ yrs':(Y-b)===(Y-a)?(Y-a)+' yrs':(Y-b)+'–'+(Y-a)+' yrs';flags(Math.round((a<1900?1930:a+b)/(a<1900?1:2)))});
 let found={t:'Not found',l:'Building sq ft'};
@@ -505,7 +506,7 @@ function fpApply(){
   $('fa').value=ft?Math.round(ft):'';const t=fpCalc();
   if(!FP.tracing&&(!v('esq')||v('esq')===FP.autoSet)){
     if(t){$('esq').value=t;FP.autoSet=t;$('sqft').textContent=t.toLocaleString();$('sqftL').textContent='Building sq ft ('+(FP.src==='google'&&FP.sel.size===1&&FP.sel.has('g')?'Google building outline':'OpenStreetMap outline'+(FP.hit===false?', check it':''))+')';found={t:$('sqft').textContent,l:$('sqftL').textContent};energy()}
-    else if(FP.autoSet){$('esq').value='';FP.autoSet=0;$('sqft').textContent='Enter below';$('sqftL').textContent='Building sq ft';energy()}}
+    else if(FP.autoSet){$('esq').value='';FP.autoSet=0;$('sqft').textContent='\u00a0';$('sqftL').textContent='Building sq ft';energy()}}
 }
 function fpAddPt(ll){FP.trace.push(ll);$('fpUndo').hidden=false;fpDraw();fpApply()}
 function fpPick(q){
@@ -552,7 +553,7 @@ async function fpAuto(loc,gb){
   finally{if(!stale())b.disabled=false}
 }
 // Top "Building sq ft" box while nothing has been filled in yet.
-function fpSqNote(t){if(v('esq'))return;$('sqft').textContent='Enter below';$('sqftL').textContent='Building sq ft ('+t+')';found={t:'Enter below',l:$('sqftL').textContent}}
+function fpSqNote(t){if(v('esq'))return;$('sqft').textContent='\u00a0';$('sqftL').textContent='Building sq ft ('+t+')';found={t:'\u00a0',l:$('sqftL').textContent}}
 async function fpTraceToggle(){
   if(FP.tracing){FP.tracing=false;FP.trace=[];$('fpUndo').hidden=true;$('fpTrace').textContent='Trace it myself';fpDraw();fpApply();return}
   if(!FP.map){const q=FP.q||$('addr').textContent;$('fpMsg').textContent='Finding the address…';
@@ -986,8 +987,8 @@ function run(info){
   showBase(q);
   if(info.name)$('addr').textContent=labelOf(info);
   render({},[],q);
-  $('sqft').textContent='Enter below';$('yr').textContent='Enter below';$('age').textContent='—';
-  found={t:'Enter below',l:'Building sq ft'};
+  $('sqft').textContent='\u00a0';$('yr').textContent='\u00a0';$('age').textContent='—';
+  found={t:'\u00a0',l:'Building sq ft'};
   const st=$('status');st.className='';st.textContent='Square feet fills in from the map outline. Enter year built in the Energy snapshot.';
   const rec=loadRecent().filter(r=>r.q.toLowerCase()!==q.toLowerCase());
   rec.unshift({q,info,label:labelOf(info),t:Date.now()});saveRecent(rec);drawRecent();
@@ -1010,10 +1011,24 @@ function keyTools(sh,cp,msg){
     msg.textContent='Copied.';setTimeout(()=>msg.textContent='',2500)};
 }
 keyTools($('showkey'),$('copykey'),$('keymsg'));
-// Google building outline via Geocoding API v4 SearchDestinations. Counts as one lookup toward the daily cap.
+// Daily cap on Google calls (per device). 0 = no cap. Dan turned it off for testing on 2026-12-18; set back to 40 to stay free.
+const G_DAILY_CAP=0;
+// Counts one Google call: today's count (for the cap) and this month's count (shown under the search box).
+function gTick(){
+  const day=new Date().toLocaleDateString('en-CA'),mon=day.slice(0,7);
+  GS.set('gused',(GS.get('gday')===day?+GS.get('gused')||0:0)+1);GS.set('gday',day);
+  GS.set('gmused',(GS.get('gmon')===mon?+GS.get('gmused')||0:0)+1);GS.set('gmon',mon);gShow();
+}
+const gCapHit=()=>{const day=new Date().toLocaleDateString('en-CA');return G_DAILY_CAP>0&&(GS.get('gday')===day?+GS.get('gused')||0:0)>=G_DAILY_CAP};
+function gShow(){
+  const day=new Date().toLocaleDateString('en-CA'),mon=day.slice(0,7);
+  const m=GS.get('gmon')===mon?+GS.get('gmused')||0:0,d=GS.get('gday')===day?+GS.get('gused')||0:0;
+  $('gCount').textContent=`Google lookups this month: ${m.toLocaleString()} (today ${d}${G_DAILY_CAP?` of ${G_DAILY_CAP}`:', no daily cap'}). Counted on this device only.`;
+}
+gShow();
+// Google building outline via Geocoding API v4 SearchDestinations. Counts as one Google call.
 async function gBldg(key,body){
-  const day=new Date().toLocaleDateString('en-CA'),used=GS.get('gday')===day?+GS.get('gused')||0:0;
-  if(used>=40)return{err:'daily limit reached'};GS.set('gday',day);GS.set('gused',used+1);
+  if(gCapHit())return{err:'daily limit reached'};gTick();
   try{
     const r=await fetch('https://geocode.googleapis.com/v4/geocode/destinations',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'destinations.primary,destinations.containingPlaces'},body:JSON.stringify(body)});
     const j=await r.json().catch(()=>({}));
@@ -1032,14 +1047,13 @@ async function gLookup(q,st){
   $('gInfo').innerHTML='';
   const key=GS.get('gkey');
   if(!key){$('gInfo').innerHTML='<dd style="grid-column:1/-1" class="hint">Add your Google key in Settings for live Google Maps results.</dd>';return}
-  const day=new Date().toLocaleDateString('en-CA'),used=GS.get('gday')===day?+GS.get('gused')||0:0;
-  if(used>=40){$('gInfo').innerHTML='<dd style="grid-column:1/-1" class="hint">Daily limit of 40 Google lookups reached, to stay free.</dd>';return}
-  GS.set('gday',day);GS.set('gused',used+1);
+  if(gCapHit()){$('gInfo').innerHTML=`<dd style="grid-column:1/-1" class="hint">Daily limit of ${G_DAILY_CAP} Google lookups reached, to stay free.</dd>`;return}
+  gTick();
   $('bizMeta').textContent='Searching Google Maps…';
   try{
     const FM='places.id,places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.regularOpeningHours.weekdayDescriptions,places.regularOpeningHours.periods,places.rating,places.userRatingCount,places.googleMapsUri,places.businessStatus,places.primaryTypeDisplayName,places.location';
     const gp=async(path,body)=>{const r=await fetch('https://places.googleapis.com/v1/places:'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':FM},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);return j.places||[]};
-    const bump=()=>{const u=GS.get('gday')===day?+GS.get('gused')||0:0;GS.set('gused',u+1)};
+    const bump=gTick;
     const live=a=>a.filter(x=>x.businessStatus);
     const hits=await gp('searchText',{textQuery:q,pageSize:5});
     let ps=live(hits);
