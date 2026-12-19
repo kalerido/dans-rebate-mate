@@ -297,17 +297,37 @@ const mi=s=>s&&!/\b(MI|Michigan)\b/i.test(s)?s+', MI':s;
 const qFrom=i=>i.addr?mi(i.addr):[i.name,mi(i.city)].filter(Boolean).join(', ');
 const labelOf=i=>i.name?(i.name+(i.addr||i.city?' · '+(i.addr||i.city):'')):i.addr;
 
-// [key, label, median site EUI kBtu/ft2 (Energy Star, Aug 2024), rough electric share of site energy]
+// Building types = the "Primary Business Type" list on the Consumers Energy 2027 incentive application.
+// [key, label, median site EUI kBtu/ft2, rough electric share of site energy, application box value, lighting worksheet "Building Area Type"]
+// EUI: Energy Star medians (Aug 2024) where Energy Star has the type; * = rough estimate (no Energy Star median).
 const TYPES=[
- ['office','Office',52.9,.6],['retail','Retail store',51.4,.55],['grocery','Grocery / supermarket',196,.65],
- ['restaurant','Restaurant (sit-down)',325.6,.35],['fastfood','Fast food',402.7,.4],['convenience','Convenience store / gas station',350.9,.7],
- ['warehouse','Warehouse',22.7,.45],['refrigerated','Refrigerated warehouse',84.1,.85],['selfstorage','Self storage',20.2,.6],
- ['school','K-12 school',48.5,.45],['hospital','Hospital',234.3,.45],['medical','Medical office',97.7,.6],
- ['hotel','Hotel',63,.5],['worship','Church / worship',30.5,.35],['bank','Bank branch',88.3,.65],
- ['dealership','Auto dealership',71.9,.45],['repair','Auto / vehicle repair',47.9,.35],['gym','Gym / fitness',50.8,.5],
- ['stripmall','Strip mall',103.5,.6]
+ ['agriculture','Agriculture',30,.6,'206','Warehouse'], // *
+ ['repair','Auto repair',47.9,.35,'210','Automotive Facility'],
+ ['bigbox','Big box retail',51.4,.55,'203','Retail'],
+ ['biotech','Biotech',250,.6,'212','Office'], // * lab-like
+ ['convenience','Convenience store',350.9,.7,'214','Retail'],
+ ['data','Data center',800,.98,'228','Office'], // *
+ ['fsr','Full service restaurant',325.6,.35,'222','Dining, Family'],
+ ['grocery','Grocery',196,.65,'242','Retail'],
+ ['heavyind','Heavy industrial',150,.5,'215','Manufacturing Facility'], // *
+ ['highschool','High school',48.5,.45,'224','School/University'],
+ ['hospital','Hospital',234.3,.45,'218','Hospital'],
+ ['hotel','Hotel',63,.5,'220','Hotel/Motel'],
+ ['indoorag','Indoor agriculture',250,.85,'208','Manufacturing Facility'], // *
+ ['largeoffice','Large office',52.9,.6,'223','Office'],
+ ['lightind','Light industrial',60,.5,'216','Manufacturing Facility'], // *
+ ['motel','Motel',63,.5,'219','Hotel/Motel'],
+ ['municipal','Municipality / assembly',56.1,.5,'225','Town Hall'],
+ ['qsr','Quick service restaurant',402.7,.4,'227','Dining, Cafeteria/Fast Food'],
+ ['religious','Religious',30.5,.35,'186','Religious Facility'],
+ ['k8','School (K-8)',48.5,.45,'211','School/University'],
+ ['smalloffice','Small office',52.9,.6,'207','Office'],
+ ['smallretail','Small retail',51.4,.55,'213','Retail'],
+ ['university','University / college',84.3,.5,'194','School/University'],
+ ['warehouse','Warehouse',22.7,.45,'221','Warehouse'],
+ ['other','Other',60,.5,'230','Office'] // *
 ];
-const T=k=>TYPES.find(t=>t[0]===k)||TYPES[0];
+const T=k=>TYPES.find(t=>t[0]===k)||TYPES.find(t=>t[0]==='smalloffice');
 const RK='bl-rates-v1';
 let rates={e:0.15,g:9.63,w:60};try{Object.assign(rates,JSON.parse(localStorage.getItem(RK)||'{}'))}catch(e){}
 if(!rates.w&&rates.h)rates.w=rates.h/52; // older saves were hours per year
@@ -317,7 +337,7 @@ const band=w=>w<40?'LT500':w<=70?'LT501':w<=140?'LT502':'LT503';
 $('lh').innerHTML=WEEK_OPTS.map(([w,t])=>`<option value="${w}">${t} · ${band(w)}</option>`).join('');
 rates.w=WEEK_OPTS.reduce((b,o)=>Math.abs(o[0]-rates.w)<Math.abs(b-rates.w)?o[0]:b,60);
 if(rates.g&&rates.g<3)rates.g=+(rates.g*10.37).toFixed(2); // older saves were $/therm
-$('btype').innerHTML=TYPES.map(t=>`<option value="${t[0]}">${esc(t[1])}</option>`).join('');
+$('btype').innerHTML=TYPES.map(t=>`<option value="${t[0]}">${esc(t[1])}</option>`).join('');$('btype').value='smalloffice';
 $('re').value=rates.e;$('rg').value=rates.g;$('lh').value=rates.w;
 const money=n=>'$'+Math.round(n).toLocaleString();
 const v=id=>{const n=parseFloat($(id).value);return isFinite(n)&&n>=0?n:0};
@@ -1106,9 +1126,6 @@ async function gLookup(q,st){
 // Fill the Consumers Energy 2027 incentive application (fillable PDF kept in forms/).
 // Field names come from that PDF; if Consumers Energy changes the form, check them again.
 // App building type -> "Primary Business Type" box export value on page 6. [value, Other text]
-const APP_BTYPE={office:'207',retail:'213',grocery:'242',restaurant:'222',fastfood:'227',convenience:'214',
- warehouse:'221',refrigerated:'221',selfstorage:'221',school:'211',hospital:'218',medical:'207',hotel:'220',
- worship:'186',bank:['230','Bank branch'],dealership:['230','Auto dealership'],repair:'210',gym:['230','Gym / fitness'],stripmall:'213'};
 function splitAddr(a){
   a=(a||'').replace(/,?\s*(USA|United States)\s*$/i,'').trim();if(!a)return{};
   const zip=(a.match(/\b(\d{5})(?:-\d{4})?\s*$/)||[])[1]||'';
@@ -1121,17 +1138,11 @@ function splitAddr(a){
 function appData(){
   const i=getInfo(),g=GP||{},a=splitAddr(g.formattedAddress||i.addr);
   const btype=$('btype').value,sq=Math.round(v('esq'));
-  let bt=APP_BTYPE[btype];
-  if(btype==='office'&&sq>=50000)bt='223';
-  if((btype==='retail'||btype==='stripmall')&&sq>=50000)bt='203';
+  const bt=T(btype)[4];
   return{name:(g.displayName&&g.displayName.text)||i.name,street:a.street||'',city:a.city||i.city.replace(/,?\s*(MI|Michigan)\s*$/i,''),zip:a.zip||'',
     phone:g.nationalPhoneNumber||i.phone,email:/@/.test(i.web)?i.web:'',sqft:sq?sq.toLocaleString():'',bt};
 }
 
-// App building type -> lighting worksheet "Building Area Type".
-const APP_LT_BLDG={office:'Office',retail:'Retail',grocery:'Retail',restaurant:'Dining, Family',fastfood:'Dining, Cafeteria/Fast Food',convenience:'Retail',
- warehouse:'Warehouse',refrigerated:'Warehouse',selfstorage:'Warehouse',school:'School/University',hospital:'Hospital',medical:'Health-Care Clinic',
- hotel:'Hotel/Motel',worship:'Religious Facility',bank:'Office',dealership:'Automotive Facility',repair:'Automotive Facility',gym:'Exercise Center',stripmall:'Retail'};
 // Writes each priced measure from "Rebates and recommendations" into its row of the application.
 // MAP (forms/...map.json, made from the PDF): rows[code]=[table,row,rate,page,cols] for fixed rows;
 // pick[code]=[table,codeColumn,rate,page,rowCount,cols] for tables where you pick the code in a dropdown.
@@ -1152,7 +1163,7 @@ function fillMeasures(form,MAP,miss){
       if(i>6){skipped.push(key+' ('+Lt[1]+')');continue}
       const wk=x.wk,ext=!!Lt[5],band=ext?'Exterior':wk<40?'Interior <40 hours weekly':wk<=70?'Interior 40-70 hours weekly':wk<=140?'Interior 71-140 hours weekly':'Interior >140 hours weekly';
       const hrs=ext?4319:wk<40?wk:x.ihrs,kwh=(wk<40&&!ext?52:1)*hrs*(x.n*x.pw-x.n*Lt[3])/1000,inc=r2(kwh*0.08);
-      D(P+'BuildingType.'+i,APP_LT_BLDG[$('btype').value]||'Office');D(P+'WeeklyHours.'+i,band);T(P+'Hours.'+i,hrs);
+      D(P+'BuildingType.'+i,TYPES.find(t=>t[0]===$('btype').value)?.[5]||'Office');D(P+'WeeklyHours.'+i,band);T(P+'Hours.'+i,hrs);
       const lp=(Lt[1].match(/(\d)-lamp/)||[])[1],lq=(Lt[4].match(/\((\d) ×/)||[])[1];
       T(P+'PreNOfFixt.'+i,x.n);if(lp)T(P+'PreNOfLamps.'+i,lp);T(P+'PreWattsPerFixt.'+i,x.pw);
       T(P+'PostNOfFixt.'+i,x.n);if(lq)T('LightingNewRetrofitFixturesPostNOfLamps.'+i,lq);T(P+'PostWattsPerFixt.'+i,Lt[3]);
