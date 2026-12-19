@@ -92,6 +92,10 @@ legend{font-weight:600;padding:0;margin-bottom:6px}
 .chips label{margin:0;font-weight:500;font-size:15px;display:flex;align-items:center;min-height:44px;padding:6px 14px;border-radius:99px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer}
 .chips input{position:absolute;opacity:0;width:1px;height:1px;flex:none}
 .chips label:has(input:checked){background:var(--band);border-color:var(--band);color:#fff}
+.boxes{display:grid;gap:2px;margin:4px 0 0}.boxes label{display:flex;align-items:center;gap:12px;margin:0;font-weight:500;font-size:16px;min-height:44px;cursor:pointer}
+.boxes input{appearance:none;-webkit-appearance:none;flex:none;width:24px;height:24px;min-height:0;min-width:0;padding:0;margin:0;border:2px solid var(--soft);border-radius:5px;background:var(--field);display:grid;place-content:center;cursor:pointer}
+.boxes input:checked{background:var(--acc);border-color:var(--acc)}.boxes input:checked::after{content:"";width:6px;height:12px;border:solid #fff;border-width:0 3px 3px 0;transform:translateY(-1px) rotate(45deg)}
+fieldset.app{border:0;padding:0;margin:14px 0 0}fieldset.app legend{font-weight:600;padding:0;margin-bottom:2px}
 .chips label:has(input:focus-visible){outline:3px solid var(--acc);outline-offset:2px}
 .score{display:flex;gap:16px;align-items:center;margin-top:20px;padding:16px;border-radius:14px;background:var(--accs)}
 .score b{color:#7fb0ff!important;font:800 52px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--acc)}
@@ -207,9 +211,15 @@ footer{font-size:13px;color:var(--soft);margin-top:28px}
 <a href="https://www.consumersenergy.com/business/rebates-and-discounts/custom-business-incentives" target="_blank" rel="noopener">Custom incentives</a>
 <a href="https://www.consumersenergy.com/business/savings-and-energy-solutions/large-business-solutions" target="_blank" rel="noopener">Large business programs</a>
 </div>
-<button type="button" id="appFill" style="margin-top:14px">Fill incentive application</button>
-<p class="hint" id="appMsg" role="status" aria-live="polite">Downloads the 2027 application PDF with this business filled in on page 6: company name, address, phone, email, square feet and business type. Finish and sign it in Adobe Acrobat.</p>
 <p class="hint">Incentives are capped at 75% of project cost. Products at least 50% made in Michigan earn a 20% Buy Michigan bonus. Most retrofits need a pre-notification application before work starts and must be installed within 90 days. Program questions: 888-674-2770 or BusinessEnergyEfficiency@cmsenergy.com. Amounts are from the 2027 application; check the current form before quoting.</p>
+</details>
+
+<details class="card fold" id="appSec">
+<summary>Start an application</summary>
+<p class="meta">Pick the choices for the Consumers Energy 2027 incentive application. They're remembered for next time.</p>
+<div id="appChoices"></div>
+<button type="button" id="appFill" style="margin-top:16px">Fill incentive application</button>
+<p class="hint" id="appMsg" role="status" aria-live="polite">Downloads the 2027 application PDF with these choices, the business info on page 6, and the priced rebates from Rebates and recommendations. Finish and sign it in Adobe Acrobat.</p>
 </details>
 
 
@@ -1185,6 +1195,36 @@ function fillMeasures(form,MAP,miss){
   if(total){T('IncentiveTotals.MeasureTotal',total.toFixed(2));T('IncentiveTotals.IncentiveTotal',total.toFixed(2))}
   return{placed,skipped:[...new Set(skipped)],total};
 }
+
+// "Start an application" choices -> boxes on page 6 of the 2027 application.
+// one: pick one (field with one widget per choice, value = the widget's on-state); many: each choice is its own checkbox field.
+const APP_CHOICES=[
+ {k:'type',l:'Type of application',f:'ApplicantInfo.TypeOfApplication2',o:[['1219','Retrofit project'],['1218','New construction']]},
+ {k:'stage',l:'This is my',f:'ApplicantInfo.AppType',o:[['Pre-Notification App','Pre-Notification application'],['Final Application','Final application'],['Revised Application','Revised application']]},
+ {k:'who',l:'Who is the primary contact?',f:'ApplicantInfo.WhoCall',o:[['Customer','Customer'],['Technical Contact','Technical contact']]},
+ {k:'cc',l:'Include a secondary contact in communications?',f:'ApplicantInfo.AdditionalCommunications',o:[['Customer','Customer'],['Technical Contact','Technical contact']]},
+ {k:'tax',l:'Customer tax status',f:'CutomerTax.TaxStatus',o:[['Individual/Sole Proprietor','Individual / sole proprietor / single-member LLC'],['C Corp','C corporation'],['S Corp','S corporation'],['Partnership','Partnership'],['Trust/Estate','Trust / estate'],['LLC','LLC'],['Other','Other']]},
+ {k:'hear',l:'How did you hear about us?',many:true,o:[['ApplicantInfo.HearRadio','Radio'],['ApplicantInfo.Internet','Internet'],['ApplicantInfo.DirectMail','Direct mail'],['ApplicantInfo.HearCeAccountManager','Consumers Energy EES/ESM'],['ApplicantInfo.HearTv','TV'],['ApplicantInfo.HearEmail','Email'],['ApplicantInfo.HearSportingEvent','Sporting event'],['ApplicantInfo.HearEnergyAdvisor','Consumers Energy account manager'],['ApplicantInfo.HearBillboard','Billboard'],['ApplicantInfo.HearPriorParticipant','Prior participant'],['ApplicantInfo.HearContractor','Contractor'],['ApplicantInfo.HearOther','Other']]}
+];
+const AK='rm-app-choices-v1';
+let appPick={};try{appPick=JSON.parse(GS.get(AK)||'{}')||{}}catch(e){appPick={}}
+$('appChoices').innerHTML=APP_CHOICES.map(g=>`<fieldset class="app"><legend>${esc(g.l)}</legend><div class="boxes">${g.o.map(([val,lab],i)=>{
+  const on=g.many?(appPick[g.k]||[]).includes(val):appPick[g.k]===val;
+  return `<label><input type="${g.many?'checkbox':'radio'}" name="ap_${g.k}" value="${esc(val)}"${on?' checked':''}>${esc(lab)}</label>`}).join('')}</div></fieldset>`).join('');
+$('appChoices').addEventListener('change',e=>{const n=e.target.name;if(!n||!n.startsWith('ap_'))return;const k=n.slice(3),g=APP_CHOICES.find(x=>x.k===k);
+  appPick[k]=g.many?[...document.querySelectorAll(`input[name="${n}"]:checked`)].map(x=>x.value):e.target.value;GS.set(AK,JSON.stringify(appPick))});
+function fillChoices(L,form,miss){
+  const pickOne=(n,val)=>{try{const af=form.getField(n).acroField;let hit=false;
+    for(const w of af.getWidgets()){const on=w.getOnValue(),m=!!on&&on.decodeText()===val;if(m)hit=true;w.setAppearanceState(m?on:L.PDFName.of('Off'))}
+    if(hit)af.dict.set(L.PDFName.of('V'),L.PDFName.of(val));else miss.push(n);return hit}catch(e){miss.push(n);return false}};
+  for(const g of APP_CHOICES){
+    if(g.many){for(const n of appPick[g.k]||[]){try{form.getCheckBox(n).check()}catch(e){miss.push(n)}}continue}
+    const val=appPick[g.k];if(!val)continue;
+    // The form also has a leftover single "TypeOfApplication" box preset to New Construction; clear it so only the chosen one shows.
+    if(g.k==='type')try{const af=form.getField('ApplicantInfo.TypeOfApplication').acroField;for(const w of af.getWidgets())w.setAppearanceState(L.PDFName.of('Off'));af.dict.set(L.PDFName.of('V'),L.PDFName.of('Off'))}catch(e){}
+    pickOne(g.f,val);
+  }
+}
 let pdfLib=null;
 function loadPdfLib(){
   return pdfLib||(pdfLib=new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/pdf-lib-1.17.1.min.js';
@@ -1209,6 +1249,7 @@ async function fillApp(){
         if(hit)af.dict.set(L.PDFName.of('V'),L.PDFName.of(val));else miss.push('business type');
       }catch(e){miss.push('business type')}
       if(other)T('CustomerInformation.BusinessTypeOther',other);}
+    fillChoices(L,form,miss);
     const ms=fillMeasures(form,MAP,miss);
     const out=await doc.save();
     const url=URL.createObjectURL(new Blob([out],{type:'application/pdf'}));
